@@ -2,8 +2,8 @@ apiVersion: v2
 name: dockyard
 description: A self-hosted Docker Registry V2 server
 type: application
-version: 0.10.0
-appVersion: "0.10.0"
+version: 0.10.1
+appVersion: "0.10.1"
 keywords:
   - docker
   - registry
@@ -34,16 +34,8 @@ annotations:
   # tag being released (a hand-written changelog). Otherwise the workflow
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
-    - kind: added
-      description: Profile pictures from single sign-on — read at every sign-in from a configurable claim (OIDC picture by default, https only) and shown in the sidebar, the account card and the users table, with initials as fallback; optional, turned off with an empty claim or OIDC_PICTURE_CLAIM=none
     - kind: changed
-      description: The console uses the width of large screens — tables and dashboards are no longer capped at 1152px; pages of toggles and forms keep a readable width
-    - kind: changed
-      description: Cleaner sign-in card (no coloured strip on top)
-    - kind: security
-      description: The console Content-Security-Policy now allows images from any https origin (img-src https:), where identity providers host profile pictures; scripts and requests stay restricted to the console origin
-    - kind: fixed
-      description: Changing the role of, or deleting, an account named after an e-mail address (as single sign-on creates them) failed with 404
+      description: Every console page now uses the width of large screens — Security, Integrations and Settings too, with their sections side by side rather than stretched — and the content fills screens up to 2560px
   artifacthub.io/images: |
     - name: dockyard
-      image: ghcr.io/kgma74/dockyard:0.10.0
+      image: ghcr.io/kgma74/dockyard:0.10.1

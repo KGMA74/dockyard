@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Page, PageHeader } from '@/components/kit'
+import { Page, PageColumns, PageHeader } from '@/components/kit'
 import ScansSection from '@/components/ScansSection'
 import SigningPoliciesSection from '@/components/SigningPoliciesSection'
 import VulnerabilityPolicySection from '@/components/VulnerabilityPolicySection'
@@ -7,11 +7,14 @@ import VulnerabilityPolicySection from '@/components/VulnerabilityPolicySection'
 export default function SecurityPage() {
   const { t } = useTranslation()
   return (
-    <Page width="medium">
+    <Page>
       <PageHeader title={t('security.title')} description={t('security.description')} />
-      <VulnerabilityPolicySection />
+      {/* Two policies side by side on large screens: a toggle stays near its label. */}
+      <PageColumns>
+        <VulnerabilityPolicySection />
+        <SigningPoliciesSection />
+      </PageColumns>
       <ScansSection />
-      <SigningPoliciesSection />
     </Page>
   )
 }

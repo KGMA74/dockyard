@@ -20,6 +20,7 @@ import {
   Fact,
   Facts,
   Page,
+  PageColumns,
   PageHeader,
   Panel,
   QueryPanel,
@@ -36,9 +37,9 @@ const REPO_URL = 'https://github.com/KGMA74/dockyard'
 /** SQLite timestamps come back without a zone; they are UTC. */
 const asUtc = (value: string) => (/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : value + 'Z')
 
-/** Settings use the full page width like every other page, with the heading
- *  beside the content on wide screens rather than one narrow centred column:
- *  forms stay readable without the page looking shrunk. */
+/** Settings use the full page width like every other page: the heading sits
+ *  beside the content on wide screens, and on the widest the sections split
+ *  into two columns (headings back on top) so no form stretches across. */
 function SettingsSection({
   title,
   description,
@@ -51,7 +52,7 @@ function SettingsSection({
   children: React.ReactNode
 }) {
   return (
-    <section className="grid gap-x-10 gap-y-3 border-t pt-6 first-of-type:border-t-0 first-of-type:pt-0 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+    <section className="grid gap-x-10 gap-y-3 border-t pt-6 first-of-type:border-t-0 first-of-type:pt-0 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] 2xl:grid-cols-1">
       <div className="space-y-1">
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="text-sm text-muted-foreground text-pretty">{description}</p>}
@@ -406,78 +407,85 @@ export default function SettingsPage() {
   const username = session.username ?? '<username>'
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
 
-      <SettingsSection title={t('settings.account')}>
-        <AccountCard onChangePassword={() => setChangingPassword(true)} />
-      </SettingsSection>
+      <PageColumns from="2xl">
+        <div className="space-y-8">
+          <SettingsSection title={t('settings.account')}>
+            <AccountCard onChangePassword={() => setChangingPassword(true)} />
+          </SettingsSection>
 
-      <SettingsSection title={t('settings.preferences')}>
-        <Panel className="grid gap-4 p-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium">{t('settings.appearance')}</p>
-            <ThemeSwitcher />
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium">{t('settings.language')}</p>
-            <LanguageSwitcher />
-          </div>
-        </Panel>
-      </SettingsSection>
+          <SettingsSection title={t('settings.preferences')}>
+            <Panel className="grid gap-4 p-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium">{t('settings.appearance')}</p>
+                <ThemeSwitcher />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium">{t('settings.language')}</p>
+                <LanguageSwitcher />
+              </div>
+            </Panel>
+          </SettingsSection>
 
-      <CLISecretSection />
+          <CLISecretSection />
 
-      <SessionsSection />
+          <SettingsSection title={t('settings.cli')} description={t('settings.cliBody')}>
+            <Panel className="space-y-1.5 p-4">
+              <Command>{`docker login ${host} -u ${username}`}</Command>
+              <Command>{`dockyard-cli login ${window.location.origin} -u ${username}`}</Command>
+            </Panel>
+          </SettingsSection>
+        </div>
 
-      <SettingsSection title={t('settings.cli')} description={t('settings.cliBody')}>
-        <Panel className="space-y-1.5 p-4">
-          <Command>{`docker login ${host} -u ${username}`}</Command>
-          <Command>{`dockyard-cli login ${window.location.origin} -u ${username}`}</Command>
-        </Panel>
-      </SettingsSection>
+        {/* Stacked, the second column's first section keeps the separator the others draw. */}
+        <div className="space-y-8 border-t pt-6 2xl:border-t-0 2xl:pt-0">
+          <SessionsSection />
 
-      {session.isAdmin && (
-        <SettingsSection title={t('sso.title')} description={t('sso.description')}>
-          <SSOSettingsSection />
-        </SettingsSection>
-      )}
+          {session.isAdmin && (
+            <SettingsSection title={t('sso.title')} description={t('sso.description')}>
+              <SSOSettingsSection />
+            </SettingsSection>
+          )}
 
-      {session.isAdmin && <ServerConfigSection />}
+          {session.isAdmin && <ServerConfigSection />}
 
-      <SettingsSection title={t('settings.registry')}>
-        <Panel>
-          <Facts>
-            <Fact label={t('settings.address')}>
-              <code className="text-xs">{host}</code>
-            </Fact>
-            <Fact label={t('overview.mode')}>{health.data ? t(`modes.${health.data.mode}`) : '—'}</Fact>
-            <Fact label={t('overview.version')}>
-              <code className="text-xs">{health.data?.version ?? '—'}</code>
-            </Fact>
-          </Facts>
-          <div className="flex flex-wrap gap-2 border-t px-4 py-3">
-            <Button variant="outline" size="sm" asChild>
-              <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-                <GitFork />
-                {t('settings.source')}
-              </a>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href={`${REPO_URL}#readme`} target="_blank" rel="noopener noreferrer">
-                <BookOpen />
-                {t('settings.docs')}
-              </a>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">
-                <Bug />
-                {t('settings.reportIssue')}
-              </a>
-            </Button>
-          </div>
-        </Panel>
-      </SettingsSection>
+          <SettingsSection title={t('settings.registry')}>
+            <Panel>
+              <Facts>
+                <Fact label={t('settings.address')}>
+                  <code className="text-xs">{host}</code>
+                </Fact>
+                <Fact label={t('overview.mode')}>{health.data ? t(`modes.${health.data.mode}`) : '—'}</Fact>
+                <Fact label={t('overview.version')}>
+                  <code className="text-xs">{health.data?.version ?? '—'}</code>
+                </Fact>
+              </Facts>
+              <div className="flex flex-wrap gap-2 border-t px-4 py-3">
+                <Button variant="outline" size="sm" asChild>
+                  <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+                    <GitFork />
+                    {t('settings.source')}
+                  </a>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`${REPO_URL}#readme`} target="_blank" rel="noopener noreferrer">
+                    <BookOpen />
+                    {t('settings.docs')}
+                  </a>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">
+                    <Bug />
+                    {t('settings.reportIssue')}
+                  </a>
+                </Button>
+              </div>
+            </Panel>
+          </SettingsSection>
+        </div>
+      </PageColumns>
 
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
     </Page>
