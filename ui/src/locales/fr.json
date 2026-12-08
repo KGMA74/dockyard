@@ -751,6 +751,9 @@
     "usernameClaim": "Claim du nom d'utilisateur",
     "usernameClaimHint": "Repli sur l'e-mail s'il est absent ou inutilisable.",
     "groupsClaim": "Claim des groupes",
+    "pictureClaim": "Claim de la photo",
+    "pictureClaimHint": "Photo de profil (adresse https), mise à jour à chaque connexion. Laissez vide si le fournisseur n'en envoie pas : les initiales s'affichent.",
+    "pictureClaimOff": "Désactivé — initiales seulement",
     "appliedAtOnce": "Les changements enregistrés s'appliquent immédiatement.",
     "savedOn": "Authentification unique enregistrée et active",
     "savedOff": "Authentification unique enregistrée, désactivée"

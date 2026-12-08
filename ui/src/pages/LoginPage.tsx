@@ -198,7 +198,7 @@ export default function LoginPage({ onLogin }: Props) {
             <p className="text-muted-foreground text-sm mt-1.5">{t('login.formSubtitle')}</p>
           </div>
 
-          <Card className="[--card-spacing:--spacing(7)] border-t-2 border-t-primary">
+          <Card className="[--card-spacing:--spacing(7)]">
             <CardContent>
               {completing ? (
                 <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground" role="status">

@@ -7,7 +7,7 @@ import VulnerabilityPolicySection from '@/components/VulnerabilityPolicySection'
 export default function SecurityPage() {
   const { t } = useTranslation()
   return (
-    <Page>
+    <Page width="medium">
       <PageHeader title={t('security.title')} description={t('security.description')} />
       <VulnerabilityPolicySection />
       <ScansSection />
