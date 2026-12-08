@@ -27,6 +27,7 @@ import {
   RowAction,
   StatusBadge,
   type Tone,
+  UserAvatar,
 } from '@/components/kit'
 import { Button } from '@/components/ui/button'
 
@@ -66,14 +67,13 @@ function SettingsSection({
 function AccountCard({ onChangePassword }: { onChangePassword: () => void }) {
   const { t } = useTranslation()
   const session = useSession()
+  const me = useMe()
   const username = session.username ?? t('nav.unknownUser')
 
   return (
     <Panel>
       <div className="flex flex-wrap items-center gap-4 p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-muted text-lg font-semibold uppercase">
-          {username.slice(0, 1)}
-        </span>
+        <UserAvatar name={username} picture={me.data?.picture_url} className="size-11 text-sm" />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex items-center gap-2">
             <span className="truncate text-base font-semibold">{username}</span>
@@ -406,7 +406,7 @@ export default function SettingsPage() {
   const username = session.username ?? '<username>'
 
   return (
-    <Page>
+    <Page width="narrow">
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
 
       <SettingsSection title={t('settings.account')}>

@@ -2,8 +2,8 @@ apiVersion: v2
 name: dockyard
 description: A self-hosted Docker Registry V2 server
 type: application
-version: 0.9.0
-appVersion: "0.9.0"
+version: 0.10.0
+appVersion: "0.10.0"
 keywords:
   - docker
   - registry
@@ -35,17 +35,15 @@ annotations:
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
     - kind: added
-      description: A Vulnerabilities page for the whole registry — every scanned image by risk with its pull-blocked status and report, and the CVEs found in the most images (click one to see the images it affects), backed by GET /api/admin/vulnerabilities
-    - kind: added
-      description: A getting-started checklist for admins of a new install (admin password, first image, robot account for CI, scan on push, team, HTTPS), each step ticked from the server state and linked to where it is done, backed by GET /api/admin/setup
-    - kind: added
-      description: On a repository page, scan an unscanned tag (or every unscanned tag) in one click, open a tag report from its vulnerability counts, and copy pull commands for docker, podman or Kubernetes (with the image pull secret)
+      description: Profile pictures from single sign-on — read at every sign-in from a configurable claim (OIDC picture by default, https only) and shown in the sidebar, the account card and the users table, with initials as fallback; optional, turned off with an empty claim or OIDC_PICTURE_CLAIM=none
     - kind: changed
-      description: On small screens the size and vulnerabilities of each tag show under its name, where the columns are hidden
+      description: The console uses the width of large screens — tables and dashboards are no longer capped at 1152px; pages of toggles and forms keep a readable width
+    - kind: changed
+      description: Cleaner sign-in card (no coloured strip on top)
+    - kind: security
+      description: The console Content-Security-Policy now allows images from any https origin (img-src https:), where identity providers host profile pictures; scripts and requests stay restricted to the console origin
     - kind: fixed
-      description: With several console tabs open over plain HTTP, the seventh tab and beyond never loaded (each tab held a live-update connection and browsers allow six per host); one connection is now shared by all tabs
-    - kind: fixed
-      description: A finished scan now refreshes the tag list too, so its vulnerability badges update without a reload
+      description: Changing the role of, or deleting, an account named after an e-mail address (as single sign-on creates them) failed with 404
   artifacthub.io/images: |
     - name: dockyard
-      image: ghcr.io/kgma74/dockyard:0.9.0
+      image: ghcr.io/kgma74/dockyard:0.10.0

@@ -220,6 +220,7 @@ func NewServer() (*http.Server, func(context.Context) error) {
 			Scopes:        cfg.OIDCScopes,
 			UsernameClaim: cfg.OIDCUsernameClaim,
 			GroupsClaim:   cfg.OIDCGroupsClaim,
+			PictureClaim:  cfg.OIDCPictureClaim,
 			AdminGroups:   cfg.OIDCAdminGroups,
 			PusherGroups:  cfg.OIDCPusherGroups,
 			ReaderGroups:  cfg.OIDCReaderGroups,

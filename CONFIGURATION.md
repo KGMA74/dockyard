@@ -50,6 +50,7 @@ OIDC_DISPLAY_NAME=Authentik # "Sign in with Authentik"
 OIDC_SCOPES=openid,profile,email,groups
 OIDC_USERNAME_CLAIM=preferred_username   # falls back to email
 OIDC_GROUPS_CLAIM=groups                 # read from the ID token, else UserInfo
+OIDC_PICTURE_CLAIM=picture               # profile picture (https URL), refreshed at each sign-in; none = initials only
 # Group → role. When any is set, the role is re-synced at every sign-in;
 # when none is, new accounts get OIDC_DEFAULT_ROLE and admins manage roles.
 OIDC_ADMIN_GROUPS=platform

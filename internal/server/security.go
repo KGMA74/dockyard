@@ -90,7 +90,10 @@ func redactURI(uri string) string {
 const contentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data: blob:; " +
+	// Images may come from any https origin: profile pictures are hosted by
+	// the identity provider. Images run no code, and connect-src still keeps
+	// every request the page itself makes on this origin.
+	"img-src 'self' data: blob: https:; " +
 	"font-src 'self' data:; " +
 	"connect-src 'self'; " +
 	"object-src 'none'; " +

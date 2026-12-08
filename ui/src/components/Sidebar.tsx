@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next'
 import { DockyardMark } from '@/components/Logo'
 import { Link, type PageId } from '@/lib/router'
 import { useSession } from '@/lib/session'
-import { RoleBadge } from './kit'
+import { RoleBadge, UserAvatar } from './kit'
+import { useMe } from '@/lib/queries'
 import {
   Sidebar,
   SidebarContent,
@@ -85,6 +86,7 @@ interface Props {
 export default function AppSidebar({ current, onLogout }: Props) {
   const { t } = useTranslation()
   const session = useSession()
+  const me = useMe()
   const active = current === 'repository' ? 'images' : current
   const username = session.username ?? t('nav.unknownUser')
 
@@ -132,9 +134,7 @@ export default function AppSidebar({ current, onLogout }: Props) {
               tooltip={`${username} · ${t('nav.settings')}`}
             >
               <Link to="/settings" aria-current={active === 'settings' ? 'page' : undefined}>
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-muted text-xs font-semibold uppercase text-foreground">
-                  {username.slice(0, 1)}
-                </span>
+                <UserAvatar name={username} picture={me.data?.picture_url} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-none">
                   <span className="truncate font-medium">{username}</span>
                   <span className="truncate text-xs text-muted-foreground">{t('nav.settings')}</span>

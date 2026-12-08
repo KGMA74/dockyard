@@ -52,6 +52,7 @@ data:
   OIDC_SCOPES: {{ join "," (.Values.oidc.scopes | default (list "openid" "profile" "email")) | quote }}
   OIDC_USERNAME_CLAIM: {{ .Values.oidc.usernameClaim | default "preferred_username" | quote }}
   OIDC_GROUPS_CLAIM: {{ .Values.oidc.groupsClaim | default "groups" | quote }}
+  OIDC_PICTURE_CLAIM: {{ .Values.oidc.pictureClaim | default "picture" | quote }}
   OIDC_ADMIN_GROUPS: {{ join "," (.Values.oidc.adminGroups | default list) | quote }}
   OIDC_PUSHER_GROUPS: {{ join "," (.Values.oidc.pusherGroups | default list) | quote }}
   OIDC_READER_GROUPS: {{ join "," (.Values.oidc.readerGroups | default list) | quote }}

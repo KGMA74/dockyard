@@ -31,6 +31,7 @@ interface Draft {
   scopes: string
   username_claim: string
   groups_claim: string
+  picture_claim: string
   admin_groups: string
   pusher_groups: string
   reader_groups: string
@@ -48,6 +49,7 @@ function draftFrom(s: SSOSettings): Draft {
     scopes: s.scopes.join(' '),
     username_claim: s.username_claim,
     groups_claim: s.groups_claim,
+    picture_claim: s.picture_claim,
     admin_groups: s.admin_groups.join(', '),
     pusher_groups: s.pusher_groups.join(', '),
     reader_groups: s.reader_groups.join(', '),
@@ -123,6 +125,7 @@ function SSOForm({ settings }: { settings: SSOSettings }) {
         scopes: draft.scopes.split(/[\s,]+/).filter(Boolean),
         username_claim: draft.username_claim.trim(),
         groups_claim: draft.groups_claim.trim(),
+        picture_claim: draft.picture_claim.trim(),
         admin_groups: splitList(draft.admin_groups),
         pusher_groups: splitList(draft.pusher_groups),
         reader_groups: splitList(draft.reader_groups),
@@ -316,6 +319,9 @@ function SSOForm({ settings }: { settings: SSOSettings }) {
               </Field>
               <Field label={t('sso.groupsClaim')}>
                 {ids => <Input {...ids} value={draft.groups_claim} onChange={e => set('groups_claim', e.target.value)} className="font-mono" spellCheck={false} />}
+              </Field>
+              <Field label={t('sso.pictureClaim')} hint={t('sso.pictureClaimHint')} optional>
+                {ids => <Input {...ids} value={draft.picture_claim} onChange={e => set('picture_claim', e.target.value)} placeholder={t('sso.pictureClaimOff')} className="font-mono" spellCheck={false} />}
               </Field>
             </div>
           </details>

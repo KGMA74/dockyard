@@ -751,6 +751,9 @@
     "usernameClaim": "Username claim",
     "usernameClaimHint": "Falls back to email when missing or unusable.",
     "groupsClaim": "Groups claim",
+    "pictureClaim": "Picture claim",
+    "pictureClaimHint": "Profile picture (https URL), refreshed at every sign-in. Leave empty if the provider sends none: initials are shown.",
+    "pictureClaimOff": "Off — initials only",
     "appliedAtOnce": "Saved changes apply immediately.",
     "savedOn": "Single sign-on saved and active",
     "savedOff": "Single sign-on saved, turned off"

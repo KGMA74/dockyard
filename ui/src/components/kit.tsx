@@ -24,9 +24,30 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
+const PAGE_WIDTH = {
+  // Tables and dashboards: use what a large screen offers.
+  wide: 'max-w-[110rem]',
+  // Policies and toggles: a switch stays within reach of its label.
+  medium: 'max-w-7xl',
+  // Forms: past this, lines stop reading.
+  narrow: 'max-w-6xl',
+} as const
+
 /** Constrains and pads a page's content. Every page renders exactly one. */
-export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('mx-auto w-full max-w-6xl space-y-8 px-4 py-6 sm:px-6', className)}>{children}</div>
+export function Page({
+  children,
+  className,
+  width = 'wide',
+}: {
+  children: React.ReactNode
+  className?: string
+  width?: keyof typeof PAGE_WIDTH
+}) {
+  return (
+    <div className={cn('mx-auto w-full space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', PAGE_WIDTH[width], className)}>
+      {children}
+    </div>
+  )
 }
 
 export function PageHeader({
@@ -77,6 +98,43 @@ export function Section({
       </div>
       {children}
     </section>
+  )
+}
+
+/** Up to two letters for an account: "jane.doe@corp" → "JD", "admin" → "A". */
+export function initialsOf(name: string): string {
+  const words = name.split('@')[0].split(/[._\-\s]+/).filter(Boolean)
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? name).slice(0, 1)
+  return letters.toUpperCase() || '?'
+}
+
+/** An account's picture (from single sign-on) or, without one or when it
+ *  fails to load, its initials. */
+export function UserAvatar({ name, picture, className }: { name: string; picture?: string; className?: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const showPicture = !!picture && failed !== picture
+  return (
+    <span
+      className={cn(
+        'relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-[10px] font-semibold text-foreground select-none',
+        className,
+      )}
+      aria-hidden="true"
+    >
+      {showPicture ? (
+        <img
+          src={picture}
+          alt=""
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+          onError={() => setFailed(picture)}
+        />
+      ) : (
+        initialsOf(name)
+      )}
+    </span>
   )
 }
 

@@ -58,6 +58,9 @@ type Config struct {
 	OIDCScopes        []string
 	OIDCUsernameClaim string
 	OIDCGroupsClaim   string
+	// OIDCPictureClaim names the claim with a profile picture URL; "" (set
+	// OIDC_PICTURE_CLAIM=none) keeps initials.
+	OIDCPictureClaim string
 	// Group → role mapping. When any is set, the role is synced from the
 	// groups at every sign-in; otherwise admins manage SSO users' roles.
 	OIDCAdminGroups  []string
@@ -174,6 +177,7 @@ func Load() *Config {
 		OIDCScopes:        splitList(getEnv("OIDC_SCOPES", "openid,profile,email,groups")),
 		OIDCUsernameClaim: getEnv("OIDC_USERNAME_CLAIM", "preferred_username"),
 		OIDCGroupsClaim:   getEnv("OIDC_GROUPS_CLAIM", "groups"),
+		OIDCPictureClaim:  pictureClaim(getEnv("OIDC_PICTURE_CLAIM", "picture")),
 		OIDCAdminGroups:   splitList(getEnv("OIDC_ADMIN_GROUPS", "")),
 		OIDCPusherGroups:  splitList(getEnv("OIDC_PUSHER_GROUPS", "")),
 		OIDCReaderGroups:  splitList(getEnv("OIDC_READER_GROUPS", "")),
@@ -256,4 +260,13 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// pictureClaim reads OIDC_PICTURE_CLAIM: "none" turns profile pictures off
+// (an empty variable means the default, like every other setting here).
+func pictureClaim(v string) string {
+	if strings.EqualFold(strings.TrimSpace(v), "none") {
+		return ""
+	}
+	return strings.TrimSpace(v)
 }

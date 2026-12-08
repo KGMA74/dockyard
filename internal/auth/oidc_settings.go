@@ -79,6 +79,7 @@ func (m *Manager) reloadOIDC() error {
 		Scopes:        saved.Scopes,
 		UsernameClaim: saved.UsernameClaim,
 		GroupsClaim:   saved.GroupsClaim,
+		PictureClaim:  saved.PictureClaim,
 		AdminGroups:   saved.AdminGroups,
 		PusherGroups:  saved.PusherGroups,
 		ReaderGroups:  saved.ReaderGroups,
@@ -139,6 +140,7 @@ type ssoSettingsView struct {
 	Scopes              []string `json:"scopes"`
 	UsernameClaim       string   `json:"username_claim"`
 	GroupsClaim         string   `json:"groups_claim"`
+	PictureClaim        string   `json:"picture_claim"`
 	AdminGroups         []string `json:"admin_groups"`
 	PusherGroups        []string `json:"pusher_groups"`
 	ReaderGroups        []string `json:"reader_groups"`
@@ -182,6 +184,7 @@ func (m *Manager) ssoView(r *http.Request) (ssoSettingsView, error) {
 			Scopes:              nonNilList(cfg.Scopes),
 			UsernameClaim:       cfg.UsernameClaim,
 			GroupsClaim:         cfg.GroupsClaim,
+			PictureClaim:        cfg.PictureClaim,
 			AdminGroups:         nonNilList(cfg.AdminGroups),
 			PusherGroups:        nonNilList(cfg.PusherGroups),
 			ReaderGroups:        nonNilList(cfg.ReaderGroups),
@@ -205,6 +208,7 @@ func (m *Manager) ssoView(r *http.Request) (ssoSettingsView, error) {
 		Scopes:              nonNilList(saved.Scopes),
 		UsernameClaim:       saved.UsernameClaim,
 		GroupsClaim:         saved.GroupsClaim,
+		PictureClaim:        saved.PictureClaim,
 		AdminGroups:         nonNilList(saved.AdminGroups),
 		PusherGroups:        nonNilList(saved.PusherGroups),
 		ReaderGroups:        nonNilList(saved.ReaderGroups),
@@ -228,9 +232,9 @@ func (m *Manager) SSOSettings(c echo.Context) error {
 }
 
 type ssoSettingsInput struct {
-	Enabled     bool   `json:"enabled"`
-	IssuerURL   string `json:"issuer_url"`
-	ClientID    string `json:"client_id"`
+	Enabled   bool   `json:"enabled"`
+	IssuerURL string `json:"issuer_url"`
+	ClientID  string `json:"client_id"`
 	// ClientSecret: absent keeps the saved one, "" removes it.
 	ClientSecret  *string  `json:"client_secret"`
 	RedirectURL   string   `json:"redirect_url"`
@@ -238,10 +242,12 @@ type ssoSettingsInput struct {
 	Scopes        []string `json:"scopes"`
 	UsernameClaim string   `json:"username_claim"`
 	GroupsClaim   string   `json:"groups_claim"`
-	AdminGroups   []string `json:"admin_groups"`
-	PusherGroups  []string `json:"pusher_groups"`
-	ReaderGroups  []string `json:"reader_groups"`
-	DefaultRole   string   `json:"default_role"`
+	// PictureClaim: absent keeps the saved one, "" turns pictures off.
+	PictureClaim *string  `json:"picture_claim"`
+	AdminGroups  []string `json:"admin_groups"`
+	PusherGroups []string `json:"pusher_groups"`
+	ReaderGroups []string `json:"reader_groups"`
+	DefaultRole  string   `json:"default_role"`
 }
 
 // providerURL checks an issuer or redirect URL: absolute http(s), a host, no
@@ -330,7 +336,12 @@ func normalizeInput(in *ssoSettingsInput) error {
 	if in.GroupsClaim == "" {
 		in.GroupsClaim = "groups"
 	}
-	if !validClaimName(in.UsernameClaim) || !validClaimName(in.GroupsClaim) {
+	if in.PictureClaim != nil {
+		trimmed := strings.TrimSpace(*in.PictureClaim)
+		in.PictureClaim = &trimmed
+	}
+	if !validClaimName(in.UsernameClaim) || !validClaimName(in.GroupsClaim) ||
+		(in.PictureClaim != nil && *in.PictureClaim != "" && !validClaimName(*in.PictureClaim)) {
 		return errors.New("claim names may only contain letters, digits and _ - . : /")
 	}
 	if in.DefaultRole == "" {
@@ -404,11 +415,15 @@ func (m *Manager) UpdateSSOSettings(c echo.Context) error {
 		Scopes:          in.Scopes,
 		UsernameClaim:   in.UsernameClaim,
 		GroupsClaim:     in.GroupsClaim,
+		PictureClaim:    saved.PictureClaim,
 		AdminGroups:     in.AdminGroups,
 		PusherGroups:    in.PusherGroups,
 		ReaderGroups:    in.ReaderGroups,
 		DefaultRole:     in.DefaultRole,
 		UpdatedBy:       p.Username,
+	}
+	if in.PictureClaim != nil {
+		next.PictureClaim = *in.PictureClaim
 	}
 	if in.ClientSecret != nil {
 		if len(*in.ClientSecret) > 1024 {

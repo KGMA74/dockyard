@@ -605,6 +605,8 @@ export interface UserInfo {
   auth_source: 'local' | 'oidc'
   /** Has a CLI secret for docker login. */
   has_cli_secret: boolean
+  /** Profile picture from single sign-on (https); absent without one. */
+  picture_url?: string
 }
 
 export async function listUsers(): Promise<{ users: UserInfo[]; count: number }> {

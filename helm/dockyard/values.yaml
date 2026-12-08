@@ -75,6 +75,9 @@ oidc:
   scopes: [openid, profile, email, groups]
   usernameClaim: preferred_username
   groupsClaim: groups
+  # Claim holding a profile picture URL (https), shown in the console; "none"
+  # keeps initials for providers that send no picture or something else.
+  pictureClaim: picture
   # Group → role. When any list is set, the role is re-synced from the
   # groups at every sign-in; when all are empty, new accounts get
   # defaultRole and admins manage roles in the UI.

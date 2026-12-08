@@ -22,6 +22,7 @@ import {
   splitList,
   StatusBadge,
   Timestamp,
+  UserAvatar,
 } from '@/components/kit'
 import RobotsSection from '@/components/RobotsSection'
 import { Button } from '@/components/ui/button'
@@ -191,13 +192,16 @@ export default function AccessPage() {
                     return (
                       <TableRow key={user.id}>
                         <TableCell className="px-4 font-medium">
-                          {user.username}
-                          {isSelf && <span className="ml-1.5 font-normal text-muted-foreground">{t('access.you')}</span>}
-                          {user.auth_source === 'oidc' && (
-                            <span className="ml-2 inline-flex align-middle" title={t('access.ssoHint')}>
-                              <StatusBadge>{t('access.sso')}</StatusBadge>
-                            </span>
-                          )}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <UserAvatar name={user.username} picture={user.picture_url} className="size-7" />
+                            <span className="truncate">{user.username}</span>
+                            {isSelf && <span className="shrink-0 font-normal text-muted-foreground">{t('access.you')}</span>}
+                            {user.auth_source === 'oidc' && (
+                              <span className="inline-flex shrink-0" title={t('access.ssoHint')}>
+                                <StatusBadge>{t('access.sso')}</StatusBadge>
+                              </span>
+                            )}
+                          </span>
                         </TableCell>
                         <TableCell>
                           <RoleBadge role={user.role} />

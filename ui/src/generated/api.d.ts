@@ -3195,6 +3195,8 @@ export interface components {
              */
             auth_source?: "local" | "oidc";
             has_cli_secret?: boolean;
+            /** @description Profile picture from single sign-on (https); absent for local accounts and providers without one. */
+            picture_url?: string;
         };
         Robot: {
             /** Format: int64 */
@@ -3317,6 +3319,8 @@ export interface components {
             scopes?: string[];
             username_claim?: string;
             groups_claim?: string;
+            /** @description Claim holding a profile picture URL (https only), refreshed at every sign-in. Empty turns pictures off. Absent keeps the stored value. */
+            picture_claim?: string;
             admin_groups?: string[];
             pusher_groups?: string[];
             reader_groups?: string[];
@@ -3342,6 +3346,8 @@ export interface components {
             scopes: string[];
             username_claim: string;
             groups_claim: string;
+            /** @description Claim holding a profile picture URL; empty = pictures off. */
+            picture_claim: string;
             admin_groups: string[];
             pusher_groups: string[];
             reader_groups: string[];

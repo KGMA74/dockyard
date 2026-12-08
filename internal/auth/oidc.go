@@ -52,11 +52,14 @@ type OIDCConfig struct {
 	Scopes        []string
 	UsernameClaim string
 	GroupsClaim   string
-	AdminGroups   []string
-	PusherGroups  []string
-	ReaderGroups  []string
-	DefaultRole   string // reader | pusher | admin | none
-	DisplayName   string
+	// PictureClaim names the claim carrying a profile picture URL (OIDC
+	// "picture"); "" turns pictures off.
+	PictureClaim string
+	AdminGroups  []string
+	PusherGroups []string
+	ReaderGroups []string
+	DefaultRole  string // reader | pusher | admin | none
+	DisplayName  string
 }
 
 // RolesFromGroups reports whether the provider's groups decide roles.
@@ -326,8 +329,9 @@ func (m *Manager) OIDCCallback(c echo.Context) error {
 	if err := idToken.Claims(&claims); err != nil {
 		return oidcFailure(c, "invalid_token", err)
 	}
-	// Many providers only put groups (or the username) in UserInfo.
-	if claims[cfg.UsernameClaim] == nil || (cfg.RolesFromGroups() && claims[cfg.GroupsClaim] == nil) {
+	// Many providers only put groups (or the username, or the picture) in UserInfo.
+	if claims[cfg.UsernameClaim] == nil || (cfg.RolesFromGroups() && claims[cfg.GroupsClaim] == nil) ||
+		(cfg.PictureClaim != "" && claims[cfg.PictureClaim] == nil) {
 		if info, err := provider.UserInfo(ctx, oauth2.StaticTokenSource(token)); err == nil {
 			extra := map[string]any{}
 			if info.Claims(&extra) == nil {
@@ -375,6 +379,7 @@ func (m *Manager) provisionOIDCUser(cfg OIDCConfig, subject string, claims map[s
 				u.Role = role
 			}
 		}
+		m.syncPicture(cfg, u, claims)
 		return u, "", nil
 	case !errors.Is(err, store.ErrUserNotFound):
 		return nil, "session_failed", err
@@ -397,7 +402,46 @@ func (m *Manager) provisionOIDCUser(cfg OIDCConfig, subject string, claims map[s
 		return nil, "session_failed", err
 	}
 	slog.Info("oidc: account created on first sign-in", "user", username, "role", role)
+	m.syncPicture(cfg, u, claims)
 	return u, "", nil
+}
+
+// maxPictureURL bounds what a provider may make us store and serve.
+const maxPictureURL = 2048
+
+// syncPicture keeps an SSO account's profile picture in step with the
+// provider: set from the configured claim, cleared when the provider stops
+// sending one. Pictures are optional — with no claim configured, or a claim
+// that is not an https URL, the account keeps its initials. Never fails the
+// sign-in.
+func (m *Manager) syncPicture(cfg OIDCConfig, u *store.User, claims map[string]any) {
+	picture := ""
+	if cfg.PictureClaim != "" {
+		picture = pictureURL(stringClaim(claims, cfg.PictureClaim))
+	}
+	if picture == u.PictureURL {
+		return
+	}
+	if err := m.users.SetUserPicture(u.Username, picture); err != nil {
+		slog.Warn("oidc: picture not saved", "user", u.Username, "err", err)
+		return
+	}
+	u.PictureURL = picture
+}
+
+// pictureURL returns raw if it is a picture address the console may show —
+// absolute https (the console's CSP allows no other scheme for images), no
+// credentials — or "".
+func pictureURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > maxPictureURL {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return ""
+	}
+	return u.String()
 }
 
 func validSSOUsername(name string) bool {
