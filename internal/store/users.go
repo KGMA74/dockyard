@@ -40,10 +40,13 @@ type User struct {
 	OIDCSubject   string `json:"-"`
 	CLISecretHash string `json:"-"`
 	HasCLISecret  bool   `json:"has_cli_secret"`
+	// PictureURL is the profile picture the identity provider gave at the
+	// last single sign-on; empty for local accounts and providers without one.
+	PictureURL string `json:"picture_url,omitempty"`
 }
 
 const userColumns = `id, username, password_hash, role, repo_patterns, created_at, updated_at,
-	auth_source, COALESCE(oidc_subject, ''), COALESCE(cli_secret_hash, '')`
+	auth_source, COALESCE(oidc_subject, ''), COALESCE(cli_secret_hash, ''), picture_url`
 
 // UserByOIDCSubject finds the account a single sign-on identity created.
 func (s *Store) UserByOIDCSubject(subject string) (*User, error) {
@@ -66,6 +69,11 @@ func (s *Store) CreateOIDCUser(username, role, subject string) (*User, error) {
 	}
 	id, _ := res.LastInsertId()
 	return s.userByID(id)
+}
+
+// SetUserPicture records (or, with "", clears) an account's profile picture.
+func (s *Store) SetUserPicture(username, pictureURL string) error {
+	return s.execOnUser(`UPDATE users SET picture_url = ? WHERE username = ?`, pictureURL, username)
 }
 
 // SetUserRole changes the role only (repository patterns are kept). Demoting
@@ -229,7 +237,7 @@ func (s *Store) scanUser(row rowScanner) (*User, error) {
 	var u User
 	var patterns string
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &patterns, &u.CreatedAt, &u.UpdatedAt,
-		&u.AuthSource, &u.OIDCSubject, &u.CLISecretHash)
+		&u.AuthSource, &u.OIDCSubject, &u.CLISecretHash, &u.PictureURL)
 	u.HasCLISecret = u.CLISecretHash != ""
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound

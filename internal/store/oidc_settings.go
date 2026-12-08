@@ -15,12 +15,14 @@ type OIDCSettings struct {
 	Scopes          []string
 	UsernameClaim   string
 	GroupsClaim     string
-	AdminGroups     []string
-	PusherGroups    []string
-	ReaderGroups    []string
-	DefaultRole     string
-	UpdatedBy       string
-	UpdatedAt       string
+	// PictureClaim names the claim holding a profile picture URL; "" = none.
+	PictureClaim string
+	AdminGroups  []string
+	PusherGroups []string
+	ReaderGroups []string
+	DefaultRole  string
+	UpdatedBy    string
+	UpdatedAt    string
 }
 
 func (s *Store) GetOIDCSettings() (*OIDCSettings, error) {
@@ -29,10 +31,10 @@ func (s *Store) GetOIDCSettings() (*OIDCSettings, error) {
 		scopes, admins, pushers, readers string
 	)
 	err := s.db.QueryRow(`SELECT enabled, issuer_url, client_id, client_secret_enc, redirect_url, display_name,
-		scopes, username_claim, groups_claim, admin_groups, pusher_groups, reader_groups, default_role,
+		scopes, username_claim, groups_claim, picture_claim, admin_groups, pusher_groups, reader_groups, default_role,
 		updated_by, updated_at FROM oidc_settings WHERE id = 1`).Scan(
 		&o.Enabled, &o.IssuerURL, &o.ClientID, &o.ClientSecretEnc, &o.RedirectURL, &o.DisplayName,
-		&scopes, &o.UsernameClaim, &o.GroupsClaim, &admins, &pushers, &readers, &o.DefaultRole,
+		&scopes, &o.UsernameClaim, &o.GroupsClaim, &o.PictureClaim, &admins, &pushers, &readers, &o.DefaultRole,
 		&o.UpdatedBy, &o.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -58,10 +60,10 @@ func (s *Store) SaveOIDCSettings(o *OIDCSettings) error {
 		return string(b)
 	}
 	_, err := s.db.Exec(`UPDATE oidc_settings SET enabled = ?, issuer_url = ?, client_id = ?, client_secret_enc = ?,
-		redirect_url = ?, display_name = ?, scopes = ?, username_claim = ?, groups_claim = ?, admin_groups = ?,
+		redirect_url = ?, display_name = ?, scopes = ?, username_claim = ?, groups_claim = ?, picture_claim = ?, admin_groups = ?,
 		pusher_groups = ?, reader_groups = ?, default_role = ?, updated_by = ?, updated_at = ? WHERE id = 1`,
 		o.Enabled, o.IssuerURL, o.ClientID, o.ClientSecretEnc, o.RedirectURL, o.DisplayName,
-		enc(o.Scopes), o.UsernameClaim, o.GroupsClaim, enc(o.AdminGroups), enc(o.PusherGroups), enc(o.ReaderGroups),
+		enc(o.Scopes), o.UsernameClaim, o.GroupsClaim, o.PictureClaim, enc(o.AdminGroups), enc(o.PusherGroups), enc(o.ReaderGroups),
 		o.DefaultRole, o.UpdatedBy, nowRFC3339())
 	return err
 }
