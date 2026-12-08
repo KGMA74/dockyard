@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"dockyard/internal/auth"
@@ -65,9 +66,21 @@ func (h *UsersHandler) Create(c echo.Context) error {
 	return c.JSON(http.StatusCreated, u)
 }
 
+// usernameParam is the :username path parameter, decoded. Echo routes on the
+// raw path when the request URL holds an escape (the console sends "@" as
+// "%40", and single sign-on names accounts after e-mail addresses), and then
+// hands handlers the parameter still escaped.
+func usernameParam(c echo.Context) string {
+	raw := c.Param("username")
+	if name, err := url.PathUnescape(raw); err == nil {
+		return name
+	}
+	return raw
+}
+
 // Update — PUT /api/admin/users/:username (role, repo patterns and/or password)
 func (h *UsersHandler) Update(c echo.Context) error {
-	username := c.Param("username")
+	username := usernameParam(c)
 	var body struct {
 		Role         *string  `json:"role"`
 		RepoPatterns []string `json:"repo_patterns"`
@@ -113,7 +126,7 @@ func (h *UsersHandler) Update(c echo.Context) error {
 // Delete — DELETE /api/admin/users/:username. Self-deletion is refused, and
 // the store refuses removing the last admin.
 func (h *UsersHandler) Delete(c echo.Context) error {
-	username := c.Param("username")
+	username := usernameParam(c)
 	if p, ok := auth.CurrentPrincipal(c); ok && p.Username == username {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "cannot delete your own account"})
 	}
