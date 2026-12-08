@@ -24,27 +24,35 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
-const PAGE_WIDTH = {
-  // Tables and dashboards: use what a large screen offers.
-  wide: 'max-w-[110rem]',
-  // Policies and toggles: a switch stays within reach of its label.
-  medium: 'max-w-7xl',
-  // Forms: past this, lines stop reading.
-  narrow: 'max-w-6xl',
-} as const
+/** Pads a page's content and uses the width of large screens. Every page
+ *  renders exactly one; pages of settings lay their sections out in columns
+ *  there (see PageColumns) rather than stretch each control across. */
+export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('mx-auto w-full max-w-[140rem] space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', className)}>
+      {children}
+    </div>
+  )
+}
 
-/** Constrains and pads a page's content. Every page renders exactly one. */
-export function Page({
+/** Side-by-side sections from `from` up, stacked below. Each child is a column. */
+export function PageColumns({
   children,
+  from = 'xl',
   className,
-  width = 'wide',
 }: {
   children: React.ReactNode
+  from?: 'xl' | '2xl'
   className?: string
-  width?: keyof typeof PAGE_WIDTH
 }) {
   return (
-    <div className={cn('mx-auto w-full space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', PAGE_WIDTH[width], className)}>
+    <div
+      className={cn(
+        'grid items-start gap-8 *:min-w-0',
+        from === 'xl' ? 'xl:grid-cols-2 xl:gap-x-10' : '2xl:grid-cols-2 2xl:gap-x-10',
+        className,
+      )}
+    >
       {children}
     </div>
   )
