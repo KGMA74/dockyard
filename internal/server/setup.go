@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 
+	"dockyard/internal/storage"
+
 	"github.com/labstack/echo/v4"
 )
 
@@ -36,7 +38,7 @@ func (s *Server) handleSetup(c echo.Context) error {
 		}
 		if !hasImage {
 			repos, err := s.backend.ListRepositories()
-			hasImage = err == nil && len(repos) > 0
+			hasImage = err == nil && len(storage.ImageRepositories(repos)) > 0
 		}
 		add("first_image", hasImage)
 	}

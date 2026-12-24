@@ -13,6 +13,7 @@ import (
 	"dockyard/internal/auth"
 	"dockyard/internal/cosign"
 	"dockyard/internal/events"
+	"dockyard/internal/packages"
 	"dockyard/internal/registry"
 	"dockyard/internal/retention"
 	"dockyard/internal/storage"
@@ -66,6 +67,11 @@ type Server struct {
 	trivyInsecureRegistry bool
 
 	signingPolicy *cosign.Policy
+
+	// packages is nil when libraries are off.
+	packages          *packages.Service
+	packagesPublicURL string
+	packagesMaxBytes  int64
 
 	tracingEnabled bool
 
@@ -174,6 +180,13 @@ func NewServer() (*http.Server, func(context.Context) error) {
 		os.Exit(1)
 	}
 	srv.store = st
+
+	if cfg.PackagesEnabled {
+		if err := srv.enablePackages(cfg); err != nil {
+			slog.Error("libraries (PACKAGES_ENABLED)", "err", err)
+			os.Exit(1)
+		}
+	}
 
 	cosignKeys, err := cosign.LoadPublicKeys(cfg.CosignPublicKeysDir)
 	if err != nil {

@@ -138,6 +138,15 @@ type Config struct {
 	// overrides live in the signing_policies table.
 	RequireSignedPush   bool
 	CosignPublicKeysDir string
+
+	// Libraries: Maven and npm repositories on /maven and /npm, stored next
+	// to the images (embedded mode only).
+	PackagesEnabled bool
+	// PackagesPublicURL is the address clients reach Dockyard at. npm
+	// documents carry absolute download URLs, which must not be built from
+	// the client-controlled Host header.
+	PackagesPublicURL   string
+	PackagesMaxUploadMB int
 }
 
 func Load() *Config {
@@ -212,6 +221,10 @@ func Load() *Config {
 
 		RequireSignedPush:   getEnv("REQUIRE_SIGNED_PUSH", "false") == "true",
 		CosignPublicKeysDir: getEnv("COSIGN_PUBLIC_KEYS_DIR", ""),
+
+		PackagesEnabled:     getEnv("PACKAGES_ENABLED", "false") == "true",
+		PackagesPublicURL:   strings.TrimRight(getEnv("PACKAGES_PUBLIC_URL", ""), "/"),
+		PackagesMaxUploadMB: getEnvInt("PACKAGES_MAX_UPLOAD_MB", 100),
 	}
 }
 

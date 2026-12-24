@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"dockyard/config"
 
@@ -82,6 +83,14 @@ func newConfigSummary(cfg *config.Config, mode mode, cosignKeys int, tracingEnab
 		ConfigItem{Key: "require_signed_push", Value: cfg.RequireSignedPush, Env: "REQUIRE_SIGNED_PUSH"},
 		ConfigItem{Key: "cosign_keys", Value: cosignKeys, Env: "COSIGN_PUBLIC_KEYS_DIR"},
 	)
+
+	registry = append(registry, ConfigItem{Key: "libraries", Value: cfg.PackagesEnabled, Env: "PACKAGES_ENABLED"})
+	if cfg.PackagesEnabled {
+		registry = append(registry,
+			ConfigItem{Key: "libraries_url", Value: redactURL(cfg.PackagesPublicURL), Env: "PACKAGES_PUBLIC_URL"},
+			ConfigItem{Key: "libraries_max_upload", Value: strconv.Itoa(cfg.PackagesMaxUploadMB) + " MB", Env: "PACKAGES_MAX_UPLOAD_MB"},
+		)
+	}
 
 	return []ConfigGroup{
 		{ID: "registry", Items: registry},

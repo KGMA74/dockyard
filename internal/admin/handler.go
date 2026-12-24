@@ -63,6 +63,7 @@ func (h *Handler) GetRepositories(c echo.Context) error {
 		Total      int      `json:"total"`
 		LastPushed string   `json:"last_pushed,omitempty"`
 	}
+	repos = storage.ImageRepositories(repos)
 	result := make([]repoInfo, 0, len(repos))
 	for _, name := range repos {
 		if !auth.CanAccessRepo(c, name) {

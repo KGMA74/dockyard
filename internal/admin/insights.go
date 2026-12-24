@@ -57,6 +57,7 @@ func (h *InsightsHandler) topRepositories(limit int) ([]repoSize, error) {
 	if err != nil {
 		return nil, err
 	}
+	repos = storage.ImageRepositories(repos)
 	out := make([]repoSize, 0, len(repos))
 	for _, repo := range repos {
 		tags, err := h.backend.ListTags(repo)
