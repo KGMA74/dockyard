@@ -14,7 +14,7 @@ It covers the whole path of an artifact, from the CI job that publishes it to th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-en-dark.png">
-  <img src="./assets/screenshots/overview-en-light.png" alt="Dockyard console overview: repository, tag, storage and blob counts, recently pushed repositories, registry status, ready-to-copy docker commands and recent activity">
+  <img src="./assets/screenshots/overview-en-light.png" alt="Dockyard console overview: repository, tag, storage and blob counts, images pushed recently, latest libraries, registry status">
 </picture>
 
 ## What it does

@@ -14,7 +14,7 @@ Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-fr-dark.png">
-  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts et de tags, stockage, blobs, dépôts poussés récemment, état du registre, commandes docker prêtes à copier et activité récente">
+  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts, de tags et de blobs, stockage, images poussées récemment, dernières librairies, état du registre">
 </picture>
 
 ## Ce qu'il fait
