@@ -14,7 +14,9 @@ import (
 	"dockyard/internal/cosign"
 	"dockyard/internal/export"
 	"dockyard/internal/metrics"
+	"dockyard/internal/packages"
 	"dockyard/internal/quota"
+	"dockyard/internal/reference"
 	"dockyard/internal/replication"
 	"dockyard/internal/retention"
 	"dockyard/internal/scan"
@@ -202,11 +204,15 @@ func (s *Server) RegisterRoutes() http.Handler {
 			DedupWindow:    s.scanDedupWindow,
 		})
 		scanDispatcher.SetHub(s.events)
+		s.scanDispatcher = scanDispatcher
 		scan.ScanOnPush(s.events, policyState, scanResolver, scanDispatcher)
 		go scan.BackfillVulnerabilities(s.store)
 		v2h = scan.NewGate(policyState, scanResolver, auditor).Middleware(v2h)
 	}
 
+	if s.backend != nil {
+		v2h = reserveLibraries(s.packages != nil)(v2h)
+	}
 	v2h = auditor.V2Wrapper()(v2h)
 
 	// Docker token auth: unauthenticated /v2/* requests get a Bearer challenge
@@ -215,6 +221,13 @@ func (s *Server) RegisterRoutes() http.Handler {
 		v2h = s.auth.V2Middleware(s.v2AnonymousPull)(v2h)
 	}
 	v2Token := s.auth.V2Token(s.v2AnonymousPull)
+
+	// ── Libraries (Maven, npm) — intercepted before the Echo router too ───────
+	var libraries http.Handler
+	if s.packages != nil {
+		libraries = s.auth.PackageMiddleware(
+			packages.NewHandler(s.packages, s.packagesPublicURL, s.packagesMaxBytes, auditor))
+	}
 
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
@@ -227,6 +240,15 @@ func (s *Server) RegisterRoutes() http.Handler {
 			}
 			if v2.IsV2Path(path) {
 				v2h.ServeHTTP(c.Response(), c.Request())
+				return nil
+			}
+			if reference.IsPackagePath(path) {
+				if libraries == nil {
+					// Not the console's index.html, which a build tool
+					// would try to read as a library.
+					return c.JSON(http.StatusNotFound, map[string]string{"error": "libraries are not enabled on this server"})
+				}
+				libraries.ServeHTTP(c.Response(), c.Request())
 				return nil
 			}
 			return next(c)
@@ -285,8 +307,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 		api.GET("/repositories/diff", h.GetTagDiff, repoScoped)
 		api.GET("/repositories/search", h.Search)
 		api.GET("/repositories/layer", h.GetLayerEntries, repoScoped)
-		api.DELETE("/repositories/manifests", h.DeleteManifest, auth.RequireAdmin, repoScoped)
-		api.DELETE("/repositories", h.DeleteRepository, auth.RequireAdmin, repoScoped)
+		api.DELETE("/repositories/manifests", h.DeleteManifest, auth.RequireAdmin, repoScoped, imagesOnly)
+		api.DELETE("/repositories", h.DeleteRepository, auth.RequireAdmin, repoScoped, imagesOnly)
 		api.GET("/storage/stats", h.StorageStats)
 		// Lists every file of every repository: admin only.
 		api.GET("/storage/tree", h.StorageTree, auth.RequireAdmin)
@@ -341,8 +363,16 @@ func (s *Server) RegisterRoutes() http.Handler {
 		eh := export.NewHandler(s.backend)
 		eh.SetHub(s.events)
 		api.GET("/repositories/export", eh.Export, auth.RequireAdmin)
-		api.POST("/repositories/import", eh.Import, auth.RequireAdmin)
+		api.POST("/repositories/import", eh.Import, auth.RequireAdmin, imagesOnly)
 	}
+
+	// Libraries: the list answers in every configuration (it tells the
+	// console whether the feature is on).
+	lh := packages.NewAdmin(s.packages, s.packagesPublicURL)
+	api.GET("/packages", lh.List)
+	api.GET("/packages/versions", lh.Versions, repoScoped)
+	api.DELETE("/packages/versions", lh.Delete, auth.RequireAdmin, repoScoped)
+	api.POST("/packages/reindex", lh.Reindex, auth.RequireAdmin)
 
 	// Retention policies — embedded/mirror only (needs local storage).
 	if s.backend != nil {

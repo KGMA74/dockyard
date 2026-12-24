@@ -1652,6 +1652,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List libraries (Maven, npm)
+         * @description Filtered to the repositories the account may read (`pkg/…`). Answers
+         *     with `enabled: false` and no library when `PACKAGES_ENABLED` is off.
+         *     Libraries are published and installed on `/maven` and `/npm` with the
+         *     ecosystems' own tools, not through this API.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Libraries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            enabled: boolean;
+                            /** @description Address build tools use (PACKAGES_PUBLIC_URL). */
+                            public_url: string;
+                            packages: components["schemas"]["Library"][];
+                            total: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packages/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions and files of one library, newest first */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The library's repository, e.g. `pkg/maven/bf/kgmadev/thil-starter`. */
+                    name: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            format: "maven" | "npm";
+                            name: string;
+                            repo: string;
+                            versions: components["schemas"]["LibraryVersion"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete one version (admin only)
+         * @description Its files are freed by the next garbage collection.
+         */
+        delete: {
+            parameters: {
+                query: {
+                    name: string;
+                    version: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/packages/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild the library index from storage (admin only)
+         * @description The files and their manifests are the source of truth; the index in
+         *     SQLite only makes them fast to list. Run this after restoring a bucket
+         *     or volume without its database.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rebuilt */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            versions: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/storage/stats": {
         parameters: {
             query?: never;
@@ -3389,6 +3555,39 @@ export interface components {
             created_by?: string;
             /** Format: date-time */
             created_at?: string;
+        };
+        Library: {
+            /** @enum {string} */
+            format: "maven" | "npm";
+            /** @example bf.kgmadev:thil-starter */
+            name: string;
+            /** @example pkg/maven/bf/kgmadev/thil-starter */
+            repo: string;
+            latest: string;
+            versions: number;
+            size_bytes: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LibraryVersion: {
+            version: string;
+            /** @description npm dist-tags pointing at this version. */
+            tags: string[];
+            size_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            files: {
+                filename: string;
+                media_type: string;
+                digest: string;
+                size_bytes: number;
+                sha1: string;
+                sha512: string;
+                created_by: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
         };
         SearchResult: {
             name?: string;

@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"dockyard/config"
 
@@ -83,6 +84,14 @@ func newConfigSummary(cfg *config.Config, mode mode, cosignKeys int, tracingEnab
 		ConfigItem{Key: "cosign_keys", Value: cosignKeys, Env: "COSIGN_PUBLIC_KEYS_DIR"},
 	)
 
+	registry = append(registry, ConfigItem{Key: "libraries", Value: cfg.PackagesEnabled, Env: "PACKAGES_ENABLED"})
+	if cfg.PackagesEnabled {
+		registry = append(registry,
+			ConfigItem{Key: "libraries_url", Value: redactURL(cfg.PackagesPublicURL), Env: "PACKAGES_PUBLIC_URL"},
+			ConfigItem{Key: "libraries_max_upload", Value: strconv.Itoa(cfg.PackagesMaxUploadMB) + " MB", Env: "PACKAGES_MAX_UPLOAD_MB"},
+		)
+	}
+
 	return []ConfigGroup{
 		{ID: "registry", Items: registry},
 		{ID: "access", Items: access},
@@ -90,6 +99,7 @@ func newConfigSummary(cfg *config.Config, mode mode, cosignKeys int, tracingEnab
 		{ID: "maintenance", Items: []ConfigItem{
 			{Key: "maintenance_schedule", Value: "00:00 UTC"},
 			{Key: "gc_grace_period", Value: gcGrace, Env: "GC_GRACE_PERIOD"},
+			{Key: "scan_retention", Value: cfg.ScanRetention.String(), Env: "SCAN_RETENTION"},
 		}},
 		{ID: "observability", Items: []ConfigItem{
 			{Key: "metrics", Value: cfg.MetricsEnabled, Env: "METRICS_ENABLED"},

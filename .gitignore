@@ -29,7 +29,7 @@ docs
 .env
 
 # Project build
-main
+/main
 *templ.go
 
 # OS X generated file

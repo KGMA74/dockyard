@@ -28,8 +28,13 @@ jobs:
             --set oidc.clientSecret=s --set 'oidc.adminGroups={ops,platform}' > oidc.yaml
           grep -q 'OIDC_ADMIN_GROUPS: "ops,platform"' oidc.yaml
           grep -q 'OIDC_CLIENT_SECRET' oidc.yaml
+          helm template t helm/dockyard --set libraries.enabled=true \
+            --set libraries.publicURL=https://registry.example.com > libraries.yaml
+          grep -q 'PACKAGES_PUBLIC_URL: "https://registry.example.com"' libraries.yaml
       - name: Refuse unsupported configurations
         run: |
+          ! helm template t helm/dockyard --set libraries.enabled=true 2>/dev/null
+          ! helm template t helm/dockyard --set libraries.enabled=true --set registry.mode=proxy 2>/dev/null
           ! helm template t helm/dockyard --set replicaCount=2 2>/dev/null
           ! helm template t helm/dockyard --set oidc.enabled=true 2>/dev/null
 
@@ -160,6 +165,70 @@ jobs:
             echo "no arm64 platform entry found in the manifest list body above" >&2
             exit 1
           fi
+
+  # Publishes and installs with the real Gradle, Maven and npm, through the
+  # action other projects use.
+  libraries:
+    runs-on: ubuntu-latest
+    env:
+      DOCKYARD_URL: http://localhost:5000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start dockyard and create the robots
+        run: |
+          go build -o /tmp/dockyard ./cmd/dockyard
+          REGISTRY_STORAGE_PATH=/tmp/dockyard-data PORT=5000 \
+          AUTH_USERNAME=admin AUTH_PASSWORD=changeme123 JWT_SECRET=ci-libraries-secret \
+          PACKAGES_ENABLED=true PACKAGES_PUBLIC_URL="$DOCKYARD_URL" \
+          nohup /tmp/dockyard > /tmp/dockyard.log 2>&1 &
+          curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$DOCKYARD_URL/health"
+          jwt="$(curl -sf "$DOCKYARD_URL/api/admin/auth/login" -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"changeme123"}' | jq -r .token)"
+          robot() {
+            curl -sf "$DOCKYARD_URL/api/admin/robots" -H "Authorization: Bearer $jwt" \
+              -H 'Content-Type: application/json' -d "$1" | jq -r .secret
+          }
+          push="$(robot '{"name":"ci-libraries","role":"pusher","repo_patterns":["pkg/maven/bf/kgmadev/*","pkg/npm/scoped/kgmadev/*"]}')"
+          read="$(robot '{"name":"read-libraries","role":"reader","repo_patterns":["pkg/*"]}')"
+          echo "PUSH_TOKEN=$push" >> "$GITHUB_ENV"
+          echo "READ_TOKEN=$read" >> "$GITHUB_ENV"
+
+      - name: Publish with Gradle
+        uses: ./.github/actions/publish
+        with: { format: gradle, path: scripts/libraries-e2e/gradle, username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+      - name: Publish the same version again (no change, must pass)
+        uses: ./.github/actions/publish
+        with: { format: gradle, path: scripts/libraries-e2e/gradle, username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+      - name: Publish with Maven
+        uses: ./.github/actions/publish
+        with: { format: maven, path: scripts/libraries-e2e/maven, username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+      - name: Publish with npm
+        uses: ./.github/actions/publish
+        with: { format: npm, path: scripts/libraries-e2e/npm, username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+
+      - name: Install them with a read-only account
+        env:
+          PUSH_USER: robot+ci-libraries
+          DOCKYARD_USER: robot+read-libraries
+          DOCKYARD_TOKEN: ${{ env.READ_TOKEN }}
+        run: scripts/libraries-e2e/verify.sh
+      - name: Server log
+        if: failure()
+        run: cat /tmp/dockyard.log
 
   ui:
     runs-on: ubuntu-latest

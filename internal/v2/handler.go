@@ -124,6 +124,7 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 		registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
 		return
 	}
+	repos = storage.ImageRepositories(repos)
 	if p, ok := auth.PrincipalFromRequest(r); ok && len(p.RepoPatterns) > 0 {
 		visible := make([]string, 0, len(repos))
 		for _, repo := range repos {
@@ -132,9 +133,6 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		repos = visible
-	}
-	if repos == nil {
-		repos = []string{}
 	}
 	jsonOK(w, map[string]any{"repositories": repos})
 }

@@ -32,6 +32,8 @@ export type Route =
   | { page: 'overview' }
   | { page: 'images' }
   | { page: 'repository'; repo: string }
+  | { page: 'libraries' }
+  | { page: 'library'; repo: string }
   | { page: 'activity' }
   | { page: 'storage' }
   | { page: 'security' }
@@ -46,6 +48,7 @@ export type PageId = Route['page']
 const SIMPLE_PAGES: Record<string, PageId> = {
   '/': 'overview',
   '/images': 'images',
+  '/libraries': 'libraries',
   '/activity': 'activity',
   '/storage': 'storage',
   '/security': 'security',
@@ -67,7 +70,20 @@ export function parseRoute(pathname: string): Route {
       // malformed percent-encoding → not found
     }
   }
+  if (path.startsWith('/libraries/')) {
+    try {
+      return { page: 'library', repo: 'pkg/' + decodeURIComponent(path.slice('/libraries/'.length)) }
+    } catch {
+      // malformed percent-encoding → not found
+    }
+  }
   return { page: 'notFound' }
+}
+
+/** URL of a library page. `repo` is its repository, pkg/<format>/…; the
+ *  prefix carries no information for a reader and is left out. */
+export function libraryHref(repo: string): string {
+  return '/libraries/' + repo.replace(/^pkg\//, '').split('/').map(encodeURIComponent).join('/')
 }
 
 /** URL of a repository page, optionally opening one tag's detail panel. */
@@ -116,6 +132,10 @@ export function Link({ to, onClick, ...props }: LinkProps) {
         }
         event.preventDefault()
         navigate(to)
+        // The router only swaps pages; "#section" still has to be reached,
+        // once the new page has rendered it.
+        const hash = to.split('#')[1]
+        if (hash) setTimeout(() => document.getElementById(hash)?.scrollIntoView(), 50)
       }}
       {...props}
     />

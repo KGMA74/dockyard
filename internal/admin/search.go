@@ -9,6 +9,7 @@ import (
 
 	"dockyard/internal/auth"
 	"dockyard/internal/cosign"
+	"dockyard/internal/storage"
 	"dockyard/internal/store"
 
 	"github.com/labstack/echo/v4"
@@ -101,7 +102,7 @@ func (h *Handler) Search(c echo.Context) error {
 	}
 
 	var results []SearchResult
-	for _, repo := range repos {
+	for _, repo := range storage.ImageRepositories(repos) {
 		if !auth.CanAccessRepo(c, repo) {
 			continue
 		}

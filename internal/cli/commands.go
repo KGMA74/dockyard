@@ -24,7 +24,7 @@ func Root(version string) *cobra.Command {
 	}
 	root.AddCommand(
 		loginCmd(), reposCmd(), tagsCmd(), deleteCmd(), gcCmd(),
-		exportCmd(), importCmd(), usersCmd(), sessionsCmd(),
+		exportCmd(), importCmd(), usersCmd(), sessionsCmd(), librariesCmd(),
 	)
 	return root
 }
@@ -421,4 +421,62 @@ func sessionsCmd() *cobra.Command {
 
 func jsonDecode(r io.Reader, out any) error {
 	return json.NewDecoder(r).Decode(out)
+}
+
+func librariesCmd() *cobra.Command {
+	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "List Maven and npm libraries, rebuild their index"}
+	cmd.AddCommand(
+		&cobra.Command{
+			Use:   "list",
+			Short: "List libraries",
+			Args:  cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error {
+				c, err := client()
+				if err != nil {
+					return err
+				}
+				var out struct {
+					Enabled  bool `json:"enabled"`
+					Packages []struct {
+						Format    string `json:"format"`
+						Name      string `json:"name"`
+						Latest    string `json:"latest"`
+						Versions  int    `json:"versions"`
+						UpdatedAt string `json:"updated_at"`
+					} `json:"packages"`
+				}
+				if err := c.GetJSON("/api/admin/packages", &out); err != nil {
+					return err
+				}
+				if !out.Enabled {
+					return fmt.Errorf("libraries are off on this server (PACKAGES_ENABLED)")
+				}
+				w := table("FORMAT", "LIBRARY", "LATEST", "VERSIONS", "UPDATED")
+				for _, p := range out.Packages {
+					_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\n", p.Format, p.Name, p.Latest, p.Versions, p.UpdatedAt)
+				}
+				return w.Flush()
+			},
+		},
+		&cobra.Command{
+			Use:   "reindex",
+			Short: "Rebuild the library index from storage (admin)",
+			Args:  cobra.NoArgs,
+			RunE: func(*cobra.Command, []string) error {
+				c, err := client()
+				if err != nil {
+					return err
+				}
+				var out struct {
+					Versions int `json:"versions"`
+				}
+				if err := c.JSON(http.MethodPost, "/api/admin/packages/reindex", nil, &out); err != nil {
+					return err
+				}
+				fmt.Printf("Index rebuilt: %d versions\n", out.Versions)
+				return nil
+			},
+		},
+	)
+	return cmd
 }

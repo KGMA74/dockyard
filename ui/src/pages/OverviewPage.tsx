@@ -1,22 +1,24 @@
-import { ArrowRight, Box, Boxes, Database, Layers, PackageOpen, Tags } from 'lucide-react'
+import { ArrowRight, Box, Boxes, Database, Layers, Library as LibraryIcon, PackageOpen, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { registryHost } from '@/api'
 import { auditTarget, describeAction, resultLabel, resultTone } from '@/lib/audit'
 import { formatBytes } from '@/lib/format'
-import { useAudit, useHealth, useInsights, useRepositories, useStorageStats } from '@/lib/queries'
-import { Link, repoHref } from '@/lib/router'
+import { useAudit, useHealth, useInsights, usePackages, useRepositories, useStorageStats } from '@/lib/queries'
+import { libraryHref, Link, repoHref } from '@/lib/router'
 import { useSession } from '@/lib/session'
 import {
   EmptyState,
   ErrorState,
   Fact,
   Facts,
+  LibraryName,
   Page,
   PageHeader,
   Panel,
   Section,
   StatusBadge,
   TableSkeleton,
+  TagBadge,
   Timestamp,
 } from '@/components/kit'
 import PushGuide from '@/components/PushGuide'
@@ -57,6 +59,49 @@ function RecentlyPushed() {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Latest libraries, next to the images; absent while there are none. */
+function RecentLibraries() {
+  const { t } = useTranslation()
+  const libraries = usePackages()
+  const recent = [...(libraries.data?.packages ?? [])]
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 4)
+  if (recent.length === 0) return null
+  return (
+    <Section
+      title={t('overview.recentLibraries')}
+      actions={
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+          <Link to="/libraries">
+            {t('overview.viewAll')}
+            <ArrowRight />
+          </Link>
+        </Button>
+      }
+    >
+      <Panel>
+        <ul className="divide-y">
+          {recent.map(library => (
+            <li key={library.repo}>
+              <Link
+                to={libraryHref(library.repo)}
+                className="flex items-center gap-3 px-4 py-2.5 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50"
+              >
+                <LibraryIcon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                <span className="flex min-w-0 flex-1">
+                  <LibraryName name={library.name} />
+                </span>
+                <TagBadge>{library.latest}</TagBadge>
+                <Timestamp value={library.updated_at} className="w-28 shrink-0 text-right text-xs text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </Section>
   )
 }
 
@@ -209,7 +254,7 @@ export default function OverviewPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
           <Section
             title={t('overview.recentlyPushed')}
             actions={
@@ -225,6 +270,7 @@ export default function OverviewPage() {
               <RecentlyPushed />
             </Panel>
           </Section>
+          <RecentLibraries />
         </div>
         <Section title={t('overview.registry')}>
           <Panel>

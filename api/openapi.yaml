@@ -2,7 +2,8 @@ openapi: 3.0.3
 info:
   title: Dockyard Admin API
   description: |
-    Administration API of Dockyard, a self-hosted Docker Registry V2.
+    Administration API of Dockyard, a self-hosted artifact registry for
+    Docker images, Maven libraries and npm packages.
 
     Authentication: obtain an access token (15 min) plus a rotating refresh
     token via `POST /api/admin/auth/login`, then send
@@ -23,6 +24,7 @@ tags:
   - name: users
   - name: sessions
   - name: repositories
+  - name: libraries
   - name: storage
   - name: retention
   - name: webhooks
@@ -792,6 +794,99 @@ paths:
                   message: { type: string }
                   tags: { type: integer }
         "400": { description: Not an OCI image layout }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/packages:
+    get:
+      tags: [libraries]
+      summary: List libraries (Maven, npm)
+      description: |
+        Filtered to the repositories the account may read (`pkg/…`). Answers
+        with `enabled: false` and no library when `PACKAGES_ENABLED` is off.
+        Libraries are published and installed on `/maven` and `/npm` with the
+        ecosystems' own tools, not through this API.
+      responses:
+        "200":
+          description: Libraries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, public_url, packages, total]
+                properties:
+                  enabled: { type: boolean }
+                  public_url:
+                    type: string
+                    description: Address build tools use (PACKAGES_PUBLIC_URL).
+                  packages:
+                    type: array
+                    items: { $ref: "#/components/schemas/Library" }
+                  total: { type: integer }
+
+  /api/admin/packages/versions:
+    get:
+      tags: [libraries]
+      summary: Versions and files of one library, newest first
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string }
+          description: The library's repository, e.g. `pkg/maven/bf/kgmadev/thil-starter`.
+      responses:
+        "200":
+          description: Versions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [format, name, repo, versions]
+                properties:
+                  format: { type: string, enum: [maven, npm] }
+                  name: { type: string }
+                  repo: { type: string }
+                  versions:
+                    type: array
+                    items: { $ref: "#/components/schemas/LibraryVersion" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [libraries]
+      summary: Delete one version (admin only)
+      description: Its files are freed by the next garbage collection.
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string }
+        - name: version
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/admin/packages/reindex:
+    post:
+      tags: [libraries]
+      summary: Rebuild the library index from storage (admin only)
+      description: |
+        The files and their manifests are the source of truth; the index in
+        SQLite only makes them fast to list. Run this after restoring a bucket
+        or volume without its database.
+      responses:
+        "200":
+          description: Rebuilt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions: { type: integer }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/admin/storage/stats:
@@ -1794,6 +1889,43 @@ components:
         created_by: { type: string }
         created_at: { type: string, format: date-time }
 
+    Library:
+      type: object
+      required: [format, name, repo, latest, versions, size_bytes, updated_at]
+      properties:
+        format: { type: string, enum: [maven, npm] }
+        name: { type: string, example: "bf.kgmadev:thil-starter" }
+        repo: { type: string, example: "pkg/maven/bf/kgmadev/thil-starter" }
+        latest: { type: string }
+        versions: { type: integer }
+        size_bytes: { type: integer }
+        updated_at: { type: string, format: date-time }
+    LibraryVersion:
+      type: object
+      required: [version, tags, size_bytes, created_at, created_by, files]
+      properties:
+        version: { type: string }
+        tags:
+          type: array
+          description: npm dist-tags pointing at this version.
+          items: { type: string }
+        size_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            required: [filename, media_type, digest, size_bytes, sha1, sha512, created_by, created_at]
+            properties:
+              filename: { type: string }
+              media_type: { type: string }
+              digest: { type: string }
+              size_bytes: { type: integer }
+              sha1: { type: string }
+              sha512: { type: string }
+              created_by: { type: string }
+              created_at: { type: string, format: date-time }
     SearchResult:
       type: object
       properties:

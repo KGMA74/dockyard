@@ -8,6 +8,7 @@ import (
 
 	"dockyard/internal/events"
 	"dockyard/internal/metrics"
+	"dockyard/internal/scan"
 	"dockyard/internal/storage"
 )
 
@@ -16,25 +17,61 @@ import (
 // large layer keeps appending, which keeps its session fresh.
 const staleUploadAge = 24 * time.Hour
 
-// scheduleMaintenance runs retention, garbage collection and the stale-upload
-// purge every day at midnight UTC — retention first, so the blobs it orphans
-// are candidates in the same pass (subject to the GC grace period). No-op if
-// the backend cannot be collected (proxy mode).
-func scheduleMaintenance(backend storage.Backend, retention interface{ Run() }, hub *events.Hub, gcGrace time.Duration) {
-	if _, ok := backend.(storage.GCBackend); !ok {
-		return
-	}
-	slog.Info("maintenance: retention + gc scheduled daily at midnight UTC", "gc_grace_period", gcGrace.String())
+// scheduleMaintenance runs, every day at midnight UTC: retention, garbage
+// collection, the stale-upload purge, then the cleanup of scans and
+// deliveries. In that order: the blobs retention orphans are candidates for
+// the collection (subject to its grace period), and the scans of the images
+// it deleted go the same night. Proxy mode stores no images: only the last
+// step applies.
+func (s *Server) scheduleMaintenance(retention interface{ Run() }) {
+	_, collectable := s.backend.(storage.GCBackend)
+	slog.Info("maintenance scheduled daily at midnight UTC",
+		"retention_and_gc", collectable, "gc_grace_period", s.gcGracePeriod.String(), "scan_retention", s.scanRetention.String())
 	go func() {
 		for {
 			time.Sleep(timeUntilMidnightUTC())
-			if retention != nil {
+			if collectable {
 				retention.Run()
+				runGC(s.backend, s.events, s.gcGracePeriod)
+				purgeStaleUploads(s.backend)
 			}
-			runGC(backend, hub, gcGrace)
-			purgeStaleUploads(backend)
+			s.cleanHistory(time.Now())
 		}
 	}()
+}
+
+const (
+	// deliveryRetention is how long finished webhook and replication
+	// deliveries are kept; deliveryAttempts is when both give up on one.
+	deliveryRetention = 30 * 24 * time.Hour
+	deliveryAttempts  = 8
+)
+
+// cleanHistory removes the records nothing reads any more from the database
+// and from trivy's cache. SQLite reuses the space; its file does not shrink.
+func (s *Server) cleanHistory(now time.Time) {
+	var images scan.Images
+	if s.backend != nil {
+		images = s.backend
+	}
+	if n, err := scan.Cleanup(s.store, images, s.scanRetention, now); err != nil {
+		slog.Error("maintenance: scan cleanup failed", "err", err)
+	} else if n > 0 {
+		slog.Info("maintenance: removed outdated scans", "count", n)
+	}
+	if n, err := s.store.DeleteOldDeliveries(now.Add(-deliveryRetention), deliveryAttempts); err != nil {
+		slog.Error("maintenance: delivery cleanup failed", "err", err)
+	} else if n > 0 {
+		slog.Info("maintenance: removed finished webhook and replication deliveries", "count", n)
+	}
+	if s.scanDispatcher == nil {
+		return
+	}
+	if freed, err := s.scanDispatcher.TrimLayerCache(); err != nil {
+		slog.Error("maintenance: trivy layer cache cleanup failed", "err", err)
+	} else if freed > 0 {
+		slog.Info("maintenance: dropped trivy's layer cache", "freed", gcHumanSize(freed))
+	}
 }
 
 func runGC(backend any, hub *events.Hub, grace time.Duration) {

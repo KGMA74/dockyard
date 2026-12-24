@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Box, CornerDownLeft, Search, Settings } from 'lucide-react'
+import { Box, CornerDownLeft, Library, Search, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { navigate, repoHref } from '@/lib/router'
-import { useRepositories } from '@/lib/queries'
-import { useSession } from '@/lib/session'
+import { libraryHref, navigate, repoHref } from '@/lib/router'
+import { usePackages, useRepositories } from '@/lib/queries'
 import { cn } from '@/lib/utils'
-import { visibleNavigation } from './Sidebar'
+import { useNavigation } from './Sidebar'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 
 interface Entry {
@@ -35,14 +34,15 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
 
 function PaletteBody({ close }: { close: () => void }) {
   const { t } = useTranslation()
-  const session = useSession()
+  const navigation = useNavigation()
+  const libraries = usePackages()
   const repositories = useRepositories()
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
 
   const entries = useMemo<Entry[]>(() => {
-    const pages: Entry[] = visibleNavigation(session.isAdmin)
+    const pages: Entry[] = navigation
       .flatMap(group => group.items)
       .map(item => ({
         key: `page:${item.page}`,
@@ -62,13 +62,24 @@ function PaletteBody({ close }: { close: () => void }) {
       mono: true,
     }))
 
+    repos.push(
+      ...(libraries.data?.packages ?? []).map(library => ({
+        key: `library:${library.repo}`,
+        label: library.name,
+        hint: t('palette.library', { version: library.latest }),
+        href: libraryHref(library.repo),
+        icon: Library,
+        mono: true,
+      })),
+    )
+
     const needle = query.trim().toLowerCase()
     if (!needle) return [...pages, ...repos].slice(0, MAX_RESULTS)
     const matches = (entry: Entry) => entry.label.toLowerCase().includes(needle)
     // Names that *start* with the query outrank mid-string matches.
     const rank = (entry: Entry) => (entry.label.toLowerCase().startsWith(needle) ? 0 : 1)
     return [...pages.filter(matches), ...repos.filter(matches).sort((a, b) => rank(a) - rank(b))].slice(0, MAX_RESULTS)
-  }, [query, repositories.data, session.isAdmin, t])
+  }, [query, repositories.data, libraries.data, navigation, t])
 
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })

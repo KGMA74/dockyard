@@ -1,17 +1,20 @@
 import type { TFunction } from 'i18next'
 import type { AuditEntry } from '@/api'
 import type { Tone } from '@/components/kit'
+import { libraryName } from './libraries'
 
 // Audit actions are stored as short verbs ("push", "login") for protocol and
 // auth events, and as "METHOD /api/admin/path" for admin API mutations. The
 // second form is precise but not something anyone wants to read in a table.
 
-const KNOWN_ACTIONS = ['login', 'logout', 'change-password', 'push', 'delete-manifest', 'scan', 'pull-blocked']
+const KNOWN_ACTIONS = ['login', 'logout', 'change-password', 'push', 'delete-manifest', 'scan', 'pull-blocked', 'publish-library']
 
 const ADMIN_ROUTES: [RegExp, string][] = [
   [/^DELETE \/api\/admin\/repositories\/manifests$/, 'deleteTag'],
   [/^DELETE \/api\/admin\/repositories$/, 'deleteRepository'],
   [/^POST \/api\/admin\/repositories\/import$/, 'import'],
+  [/^DELETE \/api\/admin\/packages\/versions$/, 'deleteLibrary'],
+  [/^POST \/api\/admin\/packages\/reindex$/, 'reindexLibraries'],
   [/^POST \/api\/admin\/gc$/, 'gc'],
   [/^POST \/api\/admin\/users$/, 'createUser'],
   [/^PUT \/api\/admin\/users\/[^/]+$/, 'updateUser'],
@@ -54,7 +57,10 @@ export function describeAction(action: string, t: TFunction): { label: string; r
 /** What the action was applied to: a repository[:tag], or the last path
  *  segment of an admin route (a username, an id). */
 export function auditTarget(entry: AuditEntry): string {
-  if (entry.repo) return entry.tag ? `${entry.repo}:${entry.tag}` : entry.repo
+  if (entry.repo) {
+    const name = libraryName(entry.repo) ?? entry.repo
+    return entry.tag ? `${name}:${entry.tag}` : name
+  }
   const match = entry.action.match(/^(?:PUT|DELETE) \/api\/admin\/users\/([^/]+)$/)
   return match ? decodeURIComponent(match[1]) : ''
 }

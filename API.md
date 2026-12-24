@@ -1,6 +1,6 @@
 # API reference
 
-Endpoint reference for the admin API, the Docker Registry V2 API, `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
+Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
 
 The machine-readable contract is [`api/openapi.yaml`](./api/openapi.yaml) (OpenAPI 3): request and response schemas for every admin endpoint. The console's TypeScript types are generated from it, and CI fails when they drift apart.
 
@@ -77,6 +77,17 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 | `GET` | `/api/admin/insights` | Storage growth history and largest repositories (admin, embedded/mirror) |
 | `POST` | `/api/admin/gc` | Garbage collect unreferenced blobs — `?dryRun=true` previews without deleting (admin) |
 
+### Libraries
+
+Publishing and installing go through `/maven` and `/npm` with the build tools themselves: see [LIBRARIES.md](./LIBRARIES.md). `<repo>` is a library's repository, such as `pkg/maven/com/example/auth`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/admin/packages` | List libraries with their latest version; `enabled: false` when the feature is off |
+| `GET` | `/api/admin/packages/versions?name=<repo>` | Versions of one library, newest first, with their files and npm dist-tags |
+| `DELETE` | `/api/admin/packages/versions?name=<repo>&version=<version>` | Delete a version (admin) |
+| `POST` | `/api/admin/packages/reindex` | Rebuild the library index from storage (admin) |
+
 ### Vulnerability scanning and policy
 
 | Method | Endpoint | Description |
@@ -116,7 +127,7 @@ curl -fsSL -H "Authorization: Bearer $TOKEN" -OJ \
 | `GET` / `POST` | `/api/admin/replication/targets` | List / create replication targets `{name, base_url, username, password, repo_pattern}` — pushes are copied there (admin) |
 | `DELETE` | `/api/admin/replication/targets/:id` | Delete a replication target (admin) |
 | `POST` | `/api/admin/replication/targets/:id/test` | Ping the target's `/v2/` endpoint and report reachability, without replicating anything (admin) |
-| `GET` / `POST` | `/api/admin/webhooks` | List / create webhooks `{url, secret, events: [push,delete,retention,gc], format: generic\|slack\|discord}` (admin) |
+| `GET` / `POST` | `/api/admin/webhooks` | List / create webhooks `{url, secret, events: [push,package,delete,retention,gc,scan,import,quota_warning], format: generic\|slack\|discord}` (admin) |
 | `DELETE` | `/api/admin/webhooks/:id` | Delete a webhook (admin) |
 | `POST` | `/api/admin/webhooks/:id/test` | Send a synchronous test event (admin) |
 
@@ -169,6 +180,8 @@ dockyard-cli import team/app -i app.oci.tar
 dockyard-cli users create ci --role pusher -p … --repos "team/*"
 dockyard-cli users list / users delete <username>
 dockyard-cli sessions list / sessions revoke <id>
+dockyard-cli libraries list              # Maven and npm libraries
+dockyard-cli libraries reindex           # rebuild their index from storage
 ```
 
 `login` also reads the password from `DOCKYARD_PASSWORD` when `-p` is not given, which keeps it out of the shell history. Sessions refresh silently (single-use rotating refresh tokens), like the web UI.

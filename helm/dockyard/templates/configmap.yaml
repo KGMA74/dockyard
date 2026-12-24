@@ -37,6 +37,7 @@ data:
   SCAN_TIMEOUT: {{ (.Values.scan).timeout | default "5m" | quote }}
   SCAN_MAX_REPORT_BYTES: {{ (.Values.scan).maxReportBytes | default 20971520 | quote }}
   SCAN_DEDUP_WINDOW: {{ (.Values.scan).dedupWindow | default "1h" | quote }}
+  SCAN_RETENTION: {{ (.Values.scan).retention | default "720h" | quote }}
   TRIVY_INSECURE_REGISTRY: {{ (.Values.scan).insecureRegistry | default true | toString | quote }}
   {{- if (.Values.oidc).enabled }}
   {{- if not .Values.oidc.issuerURL }}
@@ -57,6 +58,21 @@ data:
   OIDC_PUSHER_GROUPS: {{ join "," (.Values.oidc.pusherGroups | default list) | quote }}
   OIDC_READER_GROUPS: {{ join "," (.Values.oidc.readerGroups | default list) | quote }}
   OIDC_DEFAULT_ROLE: {{ .Values.oidc.defaultRole | default "reader" | quote }}
+  {{- end }}
+  {{- if (.Values.libraries).enabled }}
+  {{- if ne .Values.registry.mode "embedded" }}
+  {{- fail "libraries.enabled requires registry.mode=embedded" }}
+  {{- end }}
+  {{- $url := .Values.libraries.publicURL }}
+  {{- if and (not $url) .Values.ingress.enabled .Values.ingress.hosts }}
+  {{- $url = printf "https://%s" (first .Values.ingress.hosts).host }}
+  {{- end }}
+  {{- if not $url }}
+  {{- fail "libraries.enabled requires libraries.publicURL (or an ingress host)" }}
+  {{- end }}
+  PACKAGES_ENABLED: "true"
+  PACKAGES_PUBLIC_URL: {{ $url | quote }}
+  PACKAGES_MAX_UPLOAD_MB: {{ .Values.libraries.maxUploadMB | default 100 | toString | quote }}
   {{- end }}
   REQUIRE_SIGNED_PUSH: {{ (.Values.signing).enabled | default false | toString | quote }}
   {{- if (.Values.signing).publicKeysSecret }}

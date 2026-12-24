@@ -66,7 +66,9 @@ func (e *Engine) Evaluate(now time.Time) (*Plan, error) {
 	}
 
 	plan := &Plan{Delete: []Candidate{}, Skipped: []Skipped{}}
-	for _, repo := range repos {
+	// Libraries are never subject to retention, whatever the pattern: a
+	// build pinned to an old version must keep working.
+	for _, repo := range storage.ImageRepositories(repos) {
 		policy := firstMatching(policies, repo)
 		if policy == nil {
 			continue

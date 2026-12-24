@@ -49,7 +49,7 @@ auth:
   # (and optionally s3-access-key, s3-secret-key, registry-password).
   # When set, no Secret is created by this chart.
 
-# Single sign-on with an OpenID Connect provider (Authentik, Keycloak,
+# Single sign-on with an OpenID Connect provider (Thil Gate, Keycloak, Authentik,
 # Authelia, Zitadel, Entra ID, Google, Dex…). Register Dockyard as a
 # confidential client with the redirect URI
 #   https://<your-host>/api/admin/auth/oidc/callback
@@ -149,9 +149,23 @@ scan:
   timeout: "5m"
   maxReportBytes: 20971520
   dedupWindow: "1h"
+  # How long replaced and failed scans are kept (cleaned every night with the
+  # garbage collection). The latest scan of a stored image never expires.
+  retention: "720h"
   # trivy pulls the scanned image from Dockyard's own /v2 endpoint on
   # localhost, which is plain HTTP unless tls.mode below is set.
   insecureRegistry: true
+
+libraries:
+  # Maven and npm repositories on /maven and /npm, next to the images
+  # (registry.mode=embedded only). See LIBRARIES.md.
+  # Before enabling: image names starting with "pkg/" become reserved.
+  enabled: false
+  # Address build tools use, with no path. Empty = https://<first ingress host>.
+  publicURL: ""
+  # Largest file accepted. An npm publication is held in memory whole: keep
+  # resources.limits.memory well above this.
+  maxUploadMB: 100
 
 tls:
   # off | static | self-signed | acme — served natively by Dockyard.

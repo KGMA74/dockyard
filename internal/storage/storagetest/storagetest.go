@@ -297,6 +297,80 @@ func RunBackendContract(t *testing.T, newBackend func(t *testing.T) storage.Back
 		}
 	})
 
+	// "team" and "team/app" are separate repositories even though one is a
+	// path prefix of the other.
+	t.Run("NestedRepositoriesAreIndependent", func(t *testing.T) {
+		put := func(b storage.Backend, name, tag string) string {
+			t.Helper()
+			m := ManifestFor(Digest([]byte(name + tag)))
+			if err := b.PutManifest(name, tag, Digest(m), m); err != nil {
+				t.Fatalf("PutManifest: %v", err)
+			}
+			return Digest(m)
+		}
+		alive := func(b storage.Backend, after string) {
+			t.Helper()
+			if ok, _ := b.ManifestExists("team/app", "v1"); !ok {
+				t.Errorf("team/app:v1 lost after %s", after)
+			}
+		}
+		b := newBackend(t)
+		dgst := put(b, "team", "v1")
+		put(b, "team/app", "v1")
+		if tags, err := b.ListTags("team"); err != nil || !slices.Equal(tags, []string{"v1"}) {
+			t.Errorf("ListTags(team) = %v, %v", tags, err)
+		}
+		if err := b.DeleteManifest("team", dgst); err != nil {
+			t.Fatal(err)
+		}
+		alive(b, "DeleteManifest(team)")
+		if err := b.DeleteRepository("team"); err == nil {
+			t.Error("DeleteRepository(team) succeeded, but only team/app is left")
+		}
+		alive(b, "DeleteRepository(team) with no such repository")
+		put(b, "team", "v2")
+		if err := b.DeleteRepository("team"); err != nil {
+			t.Fatal(err)
+		}
+		alive(b, "DeleteRepository(team)")
+	})
+
+	t.Run("ManifestEditor", func(t *testing.T) {
+		b := newBackend(t)
+		ed, ok := b.(storage.ManifestEditor)
+		if !ok {
+			t.Skip("backend cannot edit tags and manifests separately")
+		}
+		m := ManifestFor(Digest([]byte("lib")))
+		for _, tag := range []string{"1.0.0", "latest"} {
+			if err := b.PutManifest("lib", tag, Digest(m), m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := ed.DeleteTag("lib", "latest"); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := b.ManifestExists("lib", "latest"); ok {
+			t.Error("latest still there")
+		}
+		if ok, _ := b.ManifestExists("lib", "1.0.0"); !ok {
+			t.Error("DeleteTag removed another tag of the same manifest")
+		}
+		m2 := ManifestFor(Digest([]byte("lib")), Digest([]byte("more")))
+		if err := b.PutManifest("lib", "1.0.0", Digest(m2), m2); err != nil {
+			t.Fatal(err)
+		}
+		if err := ed.DropManifest("lib", Digest(m)); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := b.ManifestExists("lib", Digest(m)); ok {
+			t.Error("replaced manifest still there")
+		}
+		if raw, _, err := b.GetManifest("lib", "1.0.0"); err != nil || !bytes.Equal(raw, m2) {
+			t.Errorf("1.0.0 = %s, %v", raw, err)
+		}
+	})
+
 	t.Run("Stats", func(t *testing.T) {
 		b := newBackend(t)
 		blob := []byte("some blob bytes")

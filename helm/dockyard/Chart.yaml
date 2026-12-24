@@ -1,6 +1,6 @@
 apiVersion: v2
 name: dockyard
-description: A self-hosted Docker Registry V2 server
+description: Self-hosted artifact registry for Docker images, Maven libraries and npm packages, with a web console, access control and image vulnerability scanning
 type: application
 version: 0.10.1
 appVersion: "0.10.1"
@@ -8,6 +8,9 @@ keywords:
   - docker
   - registry
   - container
+  - artifact-registry
+  - maven
+  - npm
 home: https://github.com/kgma74/dockyard
 icon: https://raw.githubusercontent.com/KGMA74/dockyard/main/assets/brand/dockyard-app-icon.svg
 sources:

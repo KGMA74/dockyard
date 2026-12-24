@@ -126,6 +126,9 @@ type Config struct {
 	ScanTimeout        time.Duration
 	ScanMaxReportBytes int64
 	ScanDedupWindow    time.Duration
+	// ScanRetention is how long replaced and failed scans are kept. The
+	// latest successful scan of a stored image never expires.
+	ScanRetention time.Duration
 	// TrivyInsecureRegistry: trivy pulls the image being scanned from
 	// Dockyard's own /v2 endpoint on localhost, which is plain HTTP unless
 	// TLS_MODE is set — true by default so that's the common case.
@@ -138,6 +141,15 @@ type Config struct {
 	// overrides live in the signing_policies table.
 	RequireSignedPush   bool
 	CosignPublicKeysDir string
+
+	// Libraries: Maven and npm repositories on /maven and /npm, stored next
+	// to the images (embedded mode only).
+	PackagesEnabled bool
+	// PackagesPublicURL is the address clients reach Dockyard at. npm
+	// documents carry absolute download URLs, which must not be built from
+	// the client-controlled Host header.
+	PackagesPublicURL   string
+	PackagesMaxUploadMB int
 }
 
 func Load() *Config {
@@ -208,10 +220,15 @@ func Load() *Config {
 		ScanTimeout:           getEnvDuration("SCAN_TIMEOUT", 5*time.Minute),
 		ScanMaxReportBytes:    getEnvInt64("SCAN_MAX_REPORT_BYTES", 20<<20),
 		ScanDedupWindow:       getEnvDuration("SCAN_DEDUP_WINDOW", time.Hour),
+		ScanRetention:         getEnvDuration("SCAN_RETENTION", 30*24*time.Hour),
 		TrivyInsecureRegistry: getEnv("TRIVY_INSECURE_REGISTRY", "true") == "true",
 
 		RequireSignedPush:   getEnv("REQUIRE_SIGNED_PUSH", "false") == "true",
 		CosignPublicKeysDir: getEnv("COSIGN_PUBLIC_KEYS_DIR", ""),
+
+		PackagesEnabled:     getEnv("PACKAGES_ENABLED", "false") == "true",
+		PackagesPublicURL:   strings.TrimRight(getEnv("PACKAGES_PUBLIC_URL", ""), "/"),
+		PackagesMaxUploadMB: getEnvInt("PACKAGES_MAX_UPLOAD_MB", 100),
 	}
 }
 
