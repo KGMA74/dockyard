@@ -401,6 +401,7 @@ func (s *S3Backend) DeleteManifest(name, ref string) error {
 	if len(indexRaw) > 0 {
 		s.pruneOrphanChildManifests(ctx, name, indexRaw)
 	}
+	dropReferrers(s, name, digest, 0)
 	return nil
 }
 
@@ -413,11 +414,18 @@ func (s *S3Backend) pruneOrphanChildManifests(ctx context.Context, name string, 
 	if len(children) == 0 {
 		return
 	}
+	tagged, err := taggedDigests(s, name)
+	if err != nil {
+		return
+	}
 	prefix := fmt.Sprintf("manifests/%s/", name)
 	stillReferenced := make(map[string]struct{})
-	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: false}) {
 		if obj.Err != nil {
 			return // be conservative: on a list error, prune nothing
+		}
+		if strings.HasSuffix(obj.Key, "/") {
+			continue // prefix of a nested repository
 		}
 		data, err := s.getObjectBytes(ctx, obj.Key)
 		if err != nil {
@@ -428,13 +436,14 @@ func (s *S3Backend) pruneOrphanChildManifests(ctx context.Context, name string, 
 		}
 	}
 	for _, child := range children {
-		if _, ok := stillReferenced[child]; ok {
+		if _, ok := stillReferenced[child]; ok || tagged[child] {
 			continue
 		}
 		if !reference.ValidDigest(child) {
 			continue // child digests come from client-pushed JSON
 		}
 		_ = s.client.RemoveObject(ctx, s.bucket, fmt.Sprintf("manifests/%s/%s", name, child), minio.RemoveObjectOptions{})
+		dropReferrers(s, name, child, 0)
 	}
 }
 
@@ -549,6 +558,27 @@ func (s *S3Backend) DeleteRepository(name string) error {
 		return fmt.Errorf("repository %q not found", name)
 	}
 	return nil
+}
+
+// ListManifests returns the digest of every manifest of a repository.
+func (s *S3Backend) ListManifests(name string) ([]string, error) {
+	if err := reference.CheckName(name); err != nil {
+		return nil, err
+	}
+	prefix := fmt.Sprintf("manifests/%s/", name)
+	var digests []string
+	for obj := range s.client.ListObjects(context.Background(), s.bucket, minio.ListObjectsOptions{
+		Prefix:    prefix + "sha256:",
+		Recursive: false,
+	}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		if digest := strings.TrimPrefix(obj.Key, prefix); reference.ValidDigest(digest) {
+			digests = append(digests, digest)
+		}
+	}
+	return digests, nil
 }
 
 // DeleteTag removes one tag and leaves the manifest it points at.

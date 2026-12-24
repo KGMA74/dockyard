@@ -147,19 +147,22 @@ Access tokens are valid 15 minutes; the refresh token (single-use, rotated on ev
 
 ## Docker Registry V2 API
 
-Dockyard implements the [Docker Registry HTTP API V2](https://distribution.github.io/distribution/spec/api/). Standard `docker push` / `docker pull` work out of the box.
+Dockyard implements the [OCI distribution spec 1.1](https://github.com/opencontainers/distribution-spec), checked in CI by its conformance suite. Standard `docker push` / `docker pull` work out of the box.
 
 | Endpoint | Description |
 |---|---|
 | `GET /v2/token` | Docker token auth: trades Basic credentials (password, CLI secret or robot secret) for a short-lived registry token; with `V2_ANONYMOUS_PULL`, a pull-only token without credentials |
 | `GET /v2/` | Version check |
-| `GET /v2/_catalog` | List repositories (filtered to the caller's repository patterns) |
-| `GET /v2/<name>/tags/list` | List tags |
+| `GET /v2/_catalog` | List repositories (filtered to the caller's repository patterns); `?n=` and `?last=` paginate |
+| `GET /v2/<name>/tags/list` | List tags, sorted; `?n=` and `?last=` paginate, the next page is in the `Link` header |
 | `HEAD\|GET /v2/<name>/manifests/<ref>` | Get manifest |
 | `PUT /v2/<name>/manifests/<ref>` | Push manifest |
 | `DELETE /v2/<name>/manifests/<digest>` | Delete manifest |
-| `HEAD\|GET /v2/<name>/blobs/<digest>` | Get blob |
-| `POST /v2/<name>/blobs/uploads/` | Initiate blob upload |
+| `HEAD\|GET /v2/<name>/blobs/<digest>` | Get blob; `Range` requests resume an interrupted pull |
+| `GET /v2/<name>/referrers/<digest>` | Signatures, SBOMs and attestations attached to a manifest; `?artifactType=` filters. Deleting an image deletes what is attached to it |
+| `POST /v2/<name>/blobs/uploads/` | Start a blob upload; `?mount=<digest>&from=<repository>` reuses a layer of a repository the caller may read |
+| `GET /v2/<name>/blobs/uploads/<uuid>` | Bytes received so far, to resume an interrupted push |
+| `DELETE /v2/<name>/blobs/uploads/<uuid>` | Cancel an upload |
 | `PATCH /v2/<name>/blobs/uploads/<uuid>` | Upload blob chunk |
 | `PUT /v2/<name>/blobs/uploads/<uuid>` | Commit blob upload |
 

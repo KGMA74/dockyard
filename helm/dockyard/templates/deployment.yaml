@@ -41,6 +41,28 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if and .Values.persistence.enabled .Values.volumePermissions.enabled }}
+      initContainers:
+        - name: volume-permissions
+          image: {{ include "dockyard.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["fix-permissions"]
+          env:
+            - name: REGISTRY_STORAGE_PATH
+              value: {{ .Values.registry.storage.path | quote }}
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE]
+          volumeMounts:
+            - name: registry-data
+              mountPath: {{ .Values.registry.storage.path }}
+      {{- end }}
       containers:
         - name: dockyard
           {{- with .Values.securityContext }}
@@ -85,15 +107,13 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- $dataPVC := .Values.persistence.enabled }}
           {{- $tlsSecret := (.Values.tls).existingCertSecret }}
           {{- $cosignSecret := (.Values.signing).publicKeysSecret }}
-          {{- if or $dataPVC $tlsSecret $cosignSecret }}
           volumeMounts:
-            {{- if $dataPVC }}
+            - name: tmp
+              mountPath: /tmp
             - name: registry-data
               mountPath: {{ .Values.registry.storage.path }}
-            {{- end }}
             {{- if $tlsSecret }}
             - name: tls-cert
               mountPath: /etc/dockyard-tls
@@ -104,17 +124,19 @@ spec:
               mountPath: /etc/dockyard-cosign-keys
               readOnly: true
             {{- end }}
-          {{- end }}
       {{- $dataPVC := .Values.persistence.enabled }}
       {{- $tlsSecret := (.Values.tls).existingCertSecret }}
       {{- $cosignSecret := (.Values.signing).publicKeysSecret }}
-      {{- if or $dataPVC $tlsSecret $cosignSecret }}
       volumes:
-        {{- if $dataPVC }}
+        - name: tmp
+          emptyDir: {}
         - name: registry-data
+          {{- if $dataPVC }}
           persistentVolumeClaim:
             claimName: {{ include "dockyard.pvcName" . }}
-        {{- end }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
         {{- if $tlsSecret }}
         - name: tls-cert
           secret:
@@ -125,7 +147,6 @@ spec:
           secret:
             secretName: {{ $cosignSecret }}
         {{- end }}
-      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

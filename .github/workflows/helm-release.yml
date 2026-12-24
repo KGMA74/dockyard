@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
   release:
@@ -16,21 +17,19 @@ jobs:
       OWNER: ${{ github.repository_owner }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Lowercase owner
         run: echo "OWNER=${OWNER,,}" >> $GITHUB_ENV
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
 
       - name: Install ORAS
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
 
-      - name: Install yq
-        run: |
-          sudo curl -fsSL https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/local/bin/yq
-          sudo chmod +x /usr/local/bin/yq
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Populate Artifact Hub images + changelog
         env:
@@ -80,7 +79,10 @@ jobs:
       - name: Push chart to GHCR
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          helm push "dockyard-${VERSION}.tgz" oci://ghcr.io/${OWNER}/charts
+          helm push "dockyard-${VERSION}.tgz" oci://ghcr.io/${OWNER}/charts 2>&1 | tee push.log
+          digest="$(sed -n 's/^Digest: *//p' push.log)"
+          echo "${{ secrets.GITHUB_TOKEN }}" | cosign login ghcr.io --username ${{ github.actor }} --password-stdin
+          cosign sign --yes "ghcr.io/${OWNER}/charts/dockyard@${digest}"
 
       - name: Push Artifact Hub metadata
         run: |

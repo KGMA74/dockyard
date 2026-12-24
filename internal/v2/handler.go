@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,6 +33,8 @@ type Handler struct {
 	onPull  func(name, reference string)
 	signing *cosign.Policy // nil = signed-push enforcement off
 	db      *store.Store   // used for quota enforcement; nil disables it
+
+	attached referrerCache
 }
 
 func New(backend storage.Backend, hub *events.Hub, signing *cosign.Policy, db *store.Store) *Handler {
@@ -70,7 +73,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Repository names, tags, digests and upload ids all end up in storage
 	// paths: refuse malformed ones before any handler sees them.
 	if err := route.Validate(); err != nil {
-		registryError(rec, http.StatusBadRequest, reference.V2ErrorCode(err), err.Error())
+		status, code := reference.V2Error(r.Method, err)
+		registryError(rec, status, code, err.Error())
 		logV2(r, rec.status, start)
 		return
 	}
@@ -93,6 +97,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	case route.Route == reference.RouteBlob && getOrHead:
 		h.getBlob(rec, r, route.Name, route.Ref)
+
+	case route.Route == reference.RouteBlob:
+		// Blobs are shared between repositories: garbage collection removes
+		// them once no manifest needs them.
+		registryError(rec, http.StatusMethodNotAllowed, "UNSUPPORTED", "blobs are removed by garbage collection")
+
+	case route.Route == reference.RouteReferrers && get:
+		h.referrers(rec, r, route.Name, route.Ref)
 
 	case route.Route == reference.RouteUploadInit && r.Method == http.MethodPost:
 		h.initUpload(rec, r, route.Name)
@@ -134,16 +146,35 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 		}
 		repos = visible
 	}
-	jsonOK(w, map[string]any{"repositories": repos})
+	if repos, ok := page(w, r, repos); ok {
+		jsonOK(w, map[string]any{"repositories": repos})
+	}
 }
 
-func (h *Handler) tags(w http.ResponseWriter, _ *http.Request, name string) {
+func (h *Handler) tags(w http.ResponseWriter, r *http.Request, name string) {
 	tags, err := h.store.ListTags(name)
 	if err != nil {
 		registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
 		return
 	}
-	jsonOK(w, map[string]any{"name": name, "tags": tags})
+	if len(tags) == 0 && !h.repositoryExists(name) {
+		registryError(w, http.StatusNotFound, "NAME_UNKNOWN", "repository name not known to registry")
+		return
+	}
+	if tags, ok := page(w, r, tags); ok {
+		jsonOK(w, map[string]any{"name": name, "tags": tags})
+	}
+}
+
+// repositoryExists tells an unknown repository from one whose manifests carry
+// no tag any more.
+func (h *Handler) repositoryExists(name string) bool {
+	lister, ok := h.store.(storage.ManifestLister)
+	if !ok {
+		return true
+	}
+	manifests, err := lister.ListManifests(name)
+	return err != nil || len(manifests) > 0
 }
 
 func (h *Handler) manifests(w http.ResponseWriter, r *http.Request, name, ref string) {
@@ -218,6 +249,11 @@ func (h *Handler) manifests(w http.ResponseWriter, r *http.Request, name, ref st
 		}
 		w.Header().Set("Docker-Content-Digest", dgst)
 		w.Header().Set("Location", "/v2/"+name+"/manifests/"+dgst)
+		if subject := storage.Subject(body); subject != "" {
+			// Tells the client the referrers API will list this manifest, so
+			// it need not maintain a "sha256-…" tag itself.
+			w.Header().Set("OCI-Subject", subject)
+		}
 		w.WriteHeader(http.StatusCreated)
 		// Only tag pushes are notified — multi-arch pushes also PUT each
 		// platform manifest by digest, which would just be repeat noise.
@@ -259,8 +295,15 @@ func (h *Handler) getBlob(w http.ResponseWriter, r *http.Request, name, digest s
 	}
 	defer func() { _ = rc.Close() }()
 	w.Header().Set("Docker-Content-Digest", digest)
-	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
 	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("ETag", `"`+digest+`"`)
+	// Both backends return a seekable blob: ServeContent then answers Range
+	// requests, so an interrupted pull resumes where it stopped.
+	if seeker, ok := rc.(io.ReadSeeker); ok {
+		http.ServeContent(w, r, "", time.Time{}, seeker)
+		return
+	}
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
 	if r.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
 		return
@@ -302,6 +345,12 @@ func (h *Handler) initUpload(w http.ResponseWriter, r *http.Request, name string
 		w.WriteHeader(http.StatusCreated)
 		return
 	}
+	if from, digest := r.URL.Query().Get("from"), r.URL.Query().Get("mount"); h.canMount(r, from, digest) {
+		w.Header().Set("Docker-Content-Digest", digest)
+		w.Header().Set("Location", "/v2/"+name+"/blobs/"+digest)
+		w.WriteHeader(http.StatusCreated)
+		return
+	}
 	// Chunked upload: generate UUID and initialize session
 	b := make([]byte, 16)
 	_, _ = rand.Read(b) // crypto/rand never fails on supported platforms
@@ -310,14 +359,82 @@ func (h *Handler) initUpload(w http.ResponseWriter, r *http.Request, name string
 		registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
 		return
 	}
-	w.Header().Set("Location", "/v2/"+name+"/blobs/uploads/"+uuid)
-	w.Header().Set("Range", "0-0")
+	uploadProgress(w, name, uuid, 0)
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// canMount tells whether a layer already stored for another repository can be
+// reused as is, instead of being uploaded again. Any doubt means no: the
+// client then simply uploads the layer.
+func (h *Handler) canMount(r *http.Request, from, digest string) bool {
+	if !reference.ValidDigest(digest) || reference.CheckName(from) != nil || reference.IsPackageRepo(from) {
+		return false
+	}
+	// Mounting proves the layer exists and grants it: it takes the right to
+	// read the repository it comes from.
+	if p, ok := auth.PrincipalFromRequest(r); ok && !auth.Authorize(p, auth.ActionPull, from) {
+		return false
+	}
+	exists, err := h.store.BlobExists(digest)
+	return err == nil && exists
+}
+
+// uploadProgress sets the headers telling a client where to continue.
+func uploadProgress(w http.ResponseWriter, name, id string, received int64) {
+	w.Header().Set("Location", "/v2/"+name+"/blobs/uploads/"+id)
+	w.Header().Set("Docker-Upload-UUID", id)
+	w.Header().Set("Range", fmt.Sprintf("0-%d", max(received-1, 0)))
+}
+
+// chunkInOrder checks that a chunk announcing its position (Content-Range)
+// starts where the upload stands; otherwise it answers 416 with the position
+// to resume from.
+func (h *Handler) chunkInOrder(w http.ResponseWriter, r *http.Request, name, id string) bool {
+	header := r.Header.Get("Content-Range")
+	if header == "" {
+		return true
+	}
+	received, err := h.store.GetUploadSize(id)
+	if err != nil {
+		registryError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", err.Error())
+		return false
+	}
+	first, _, _ := strings.Cut(strings.TrimPrefix(header, "bytes "), "-")
+	if start, err := strconv.ParseInt(first, 10, 64); err == nil && start == received {
+		return true
+	}
+	uploadProgress(w, name, id, received)
+	registryError(w, http.StatusRequestedRangeNotSatisfiable, "BLOB_UPLOAD_INVALID",
+		fmt.Sprintf("chunk %s does not follow the %d bytes received", header, received))
+	return false
 }
 
 func (h *Handler) patchOrCommitUpload(w http.ResponseWriter, r *http.Request, name, id string) {
 	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+		n, err := h.store.GetUploadSize(id)
+		if err != nil {
+			registryError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", err.Error())
+			return
+		}
+		uploadProgress(w, name, id, n)
+		w.WriteHeader(http.StatusNoContent)
+
+	case http.MethodDelete:
+		if _, err := h.store.GetUploadSize(id); err != nil {
+			registryError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", err.Error())
+			return
+		}
+		if err := h.store.DeleteUpload(id); err != nil {
+			registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
 	case http.MethodPatch:
+		if !h.chunkInOrder(w, r, name, id) {
+			return
+		}
 		if err := h.store.AppendUpload(id, r.Body); err != nil {
 			registryError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", err.Error())
 			return
@@ -327,8 +444,7 @@ func (h *Handler) patchOrCommitUpload(w http.ResponseWriter, r *http.Request, na
 			registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
 			return
 		}
-		w.Header().Set("Location", "/v2/"+name+"/blobs/uploads/"+id)
-		w.Header().Set("Range", fmt.Sprintf("0-%d", n-1))
+		uploadProgress(w, name, id, n)
 		w.WriteHeader(http.StatusAccepted)
 
 	case http.MethodPut:
@@ -337,7 +453,11 @@ func (h *Handler) patchOrCommitUpload(w http.ResponseWriter, r *http.Request, na
 			registryError(w, http.StatusBadRequest, "DIGEST_INVALID", "digest query param must be sha256:<64 hex chars>")
 			return
 		}
-		if r.ContentLength > 0 {
+		// -1 is a last chunk of unannounced length (chunked transfer).
+		if r.ContentLength != 0 {
+			if !h.chunkInOrder(w, r, name, id) {
+				return
+			}
 			if err := h.store.AppendUpload(id, r.Body); err != nil {
 				registryError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", err.Error())
 				return
@@ -412,9 +532,21 @@ func requestActor(r *http.Request) string {
 func mediaType(content []byte) string {
 	var m struct {
 		MediaType string `json:"mediaType"`
+		Config    struct {
+			MediaType string `json:"mediaType"`
+		} `json:"config"`
+		Manifests json.RawMessage `json:"manifests"`
 	}
-	if json.Unmarshal(content, &m) == nil && m.MediaType != "" {
-		return m.MediaType
+	if json.Unmarshal(content, &m) == nil {
+		// The field is optional in OCI manifests.
+		switch {
+		case m.MediaType != "":
+			return m.MediaType
+		case len(m.Manifests) > 0:
+			return ociIndex
+		case strings.HasPrefix(m.Config.MediaType, "application/vnd.oci."):
+			return ociManifest
+		}
 	}
 	return "application/vnd.docker.distribution.manifest.v2+json"
 }

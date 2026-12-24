@@ -12,8 +12,8 @@ jobs:
   helm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
       - name: Lint
         run: helm lint helm/dockyard
       - name: Render the supported configurations
@@ -35,6 +35,10 @@ jobs:
         run: |
           ! helm template t helm/dockyard --set libraries.enabled=true 2>/dev/null
           ! helm template t helm/dockyard --set libraries.enabled=true --set registry.mode=proxy 2>/dev/null
+          # Never root, apart from the one-off conversion of old volumes.
+          helm template t helm/dockyard > default.yaml
+          test "$(grep -c "runAsUser: 0" default.yaml)" = 1
+          ! helm template t helm/dockyard --set volumePermissions.enabled=false | grep "runAsUser: 0"
           ! helm template t helm/dockyard --set replicaCount=2 2>/dev/null
           ! helm template t helm/dockyard --set oidc.enabled=true 2>/dev/null
 
@@ -58,7 +62,7 @@ jobs:
       DOCKYARD_TEST_S3_SECRET_KEY: minioadmin
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Wait for RustFS
         run: |
@@ -70,7 +74,7 @@ jobs:
           exit 1
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
 
@@ -78,7 +82,7 @@ jobs:
         run: go vet ./...
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9 # v8.0.0
         with:
           version: latest
 
@@ -94,18 +98,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build dockyard
         run: go build -o dockyard ./cmd/dockyard
@@ -173,18 +177,18 @@ jobs:
     env:
       DOCKYARD_URL: http://localhost:5000
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           gradle-version: "8.14"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -230,6 +234,89 @@ jobs:
         if: failure()
         run: cat /tmp/dockyard.log
 
+  # The suite every OCI registry is measured with, run against ours.
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: opencontainers/distribution-spec
+          ref: a139cc423184af6078077b9b7ee336eddbd03f8f # v1.1.1
+          path: distribution-spec
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Start dockyard
+        run: |
+          go build -o dockyard ./cmd/dockyard
+          REGISTRY_STORAGE_PATH=/tmp/data AUTH_USERNAME=admin AUTH_PASSWORD=changeme123 \
+            JWT_SECRET=ci PORT=5000 RATE_LIMIT_LOGIN_PER_MIN=10000 ./dockyard > /tmp/dockyard.log 2>&1 &
+          timeout 30 sh -c 'until curl -sf http://localhost:5000/health; do sleep 1; done'
+      - name: Run the OCI conformance suite
+        working-directory: distribution-spec/conformance
+        env:
+          OCI_ROOT_URL: http://localhost:5000
+          OCI_NAMESPACE: conformance/first
+          OCI_CROSSMOUNT_NAMESPACE: conformance/second
+          OCI_USERNAME: admin
+          OCI_PASSWORD: changeme123
+          OCI_TEST_PULL: 1
+          OCI_TEST_PUSH: 1
+          OCI_TEST_CONTENT_DISCOVERY: 1
+          OCI_TEST_CONTENT_MANAGEMENT: 1
+        run: |
+          go test -c -o conformance.test .
+          ./conformance.test
+      - name: Server log
+        if: failure()
+        run: tail -200 /tmp/dockyard.log
+
+  # The image itself, as the chart runs it: not root, read-only, no privilege.
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build the image
+        run: |
+          docker build -t dockyard:ci .
+          # The digest wins over the tag: make sure both name the same trivy.
+          version="$(docker run --rm --entrypoint /trivy dockyard:ci --version | sed -n 's/^Version: //p')"
+          grep -q "FROM aquasec/trivy:$version@" Dockerfile
+      - name: Take over a volume written by an image that ran as root
+        run: |
+          docker volume create old
+          docker run --rm -v old:/data/registry busybox:1.37 sh -c \
+            'mkdir -p /data/registry/blobs && touch /data/registry/blobs/x && chown -R 0:0 /data/registry && chmod 755 /data/registry'
+          if docker run --rm -v old:/data/registry -e JWT_SECRET=ci dockyard:ci > refused.log 2>&1; then exit 1; fi
+          grep -q fix-permissions refused.log
+          docker run --rm --user 0 --read-only --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE \
+            -v old:/data/registry dockyard:ci fix-permissions
+      - name: Run it locked down, push an image and scan it
+        run: |
+          docker run -d --name dockyard --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -p 5000:8080 -v old:/data/registry -e JWT_SECRET=ci -e SCAN_ENABLED=true \
+            -e AUTH_USERNAME=admin -e AUTH_PASSWORD=changeme123 dockyard:ci
+          timeout 60 sh -c 'until curl -sf http://localhost:5000/health; do sleep 1; done'
+          docker login localhost:5000 -u admin -p changeme123
+          docker pull alpine:3.15.0
+          docker tag alpine:3.15.0 localhost:5000/ci/old:1
+          docker push localhost:5000/ci/old:1
+          token="$(curl -sf http://localhost:5000/api/admin/auth/login -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"changeme123"}' | jq -r .token)"
+          api() { curl -sf -H "Authorization: Bearer $token" "$@"; }
+          api http://localhost:5000/api/admin/scans -H 'Content-Type: application/json' -d '{"name":"ci/old","reference":"1"}'
+          for i in $(seq 60); do
+            scans="$(api http://localhost:5000/api/admin/scans)"
+            grep -qE '"status":"(completed|failed|done|success|succeeded)"' <<< "$scans" && break
+            sleep 2
+          done
+          echo "$scans"
+          jq -e '[.. | objects | select(has("critical_count")) | .critical_count] | max > 0' <<< "$scans"
+      - name: Server log
+        if: failure()
+        run: docker logs dockyard | tail -100
+
   ui:
     runs-on: ubuntu-latest
     defaults:
@@ -237,10 +324,10 @@ jobs:
         working-directory: ui
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm

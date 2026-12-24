@@ -21,9 +21,9 @@ Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur 
 
 | | |
 |---|---|
-| **Images Docker** | L'API Registry V2 standard : `docker push` et `pull`, multi-arch, comparaison de tags, contenu des couches, export et import |
+| **Images Docker** | L'API de registre OCI, vérifiée par sa suite de conformité officielle : `docker push` et `pull` qui reprennent après une coupure, multi-arch, comparaison de tags, contenu des couches, export et import |
 | **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images. [Guide](./LIBRARIES.fr.md) |
-| **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push |
+| **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push. Le conteneur ne tourne jamais en root, et [les releases sont signées](./SECURITY.md) |
 | **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
 | **Entretien** | Règles de rétention, garbage collection, quotas et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
 | **Intégrations** | Webhooks (Slack, Discord, JSON signé), réplication vers d'autres registres, métriques Prometheus, traces OpenTelemetry |
@@ -103,6 +103,8 @@ Les fichiers complets pour Gradle, Maven, npm et GitHub Actions sont dans **[LIB
 | [`api/openapi.yaml`](./api/openapi.yaml) | Le contrat de l'API d'administration (OpenAPI 3) |
 | [Chart Helm](./helm/dockyard/README.md), [Terraform](./terraform/README.md) | Déploiement (en anglais) |
 
+Mise à jour depuis la 0.10 ou avant : le conteneur ne tourne plus en root, voir le [changelog](./CHANGELOG.md#upgrading) (en anglais).
+
 ## Développer
 
 Il faut Go 1.26+ et Node.js 22+.
@@ -114,7 +116,7 @@ make ui-dev    # console avec rechargement à chaud sur :5173
 make test lint
 ```
 
-`make release` construit la console et l'embarque dans le binaire.
+Pour proposer un changement, lisez [CONTRIBUTING.md](./CONTRIBUTING.md) (en anglais). `make release` construit la console et l'embarque dans le binaire.
 
 ## Licence
 

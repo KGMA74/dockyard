@@ -41,7 +41,10 @@ func TestScannerTokenPullsOneRepositoryOnly(t *testing.T) {
 		{"push a manifest", http.MethodPut, "/v2/team/app/manifests/1.0", http.StatusForbidden},
 		{"start a blob upload", http.MethodPost, "/v2/team/app/blobs/uploads/", http.StatusForbidden},
 		{"delete", http.MethodDelete, "/v2/team/app/manifests/" + digest, http.StatusForbidden},
-		{"unknown endpoint", http.MethodGet, "/v2/team/app/referrers/x", http.StatusForbidden},
+		{"unknown endpoint", http.MethodGet, "/v2/team/app/unknown/x", http.StatusForbidden},
+		{"signatures of its image", http.MethodGet, "/v2/team/app/referrers/" + digest, http.StatusOK},
+		{"signatures of another image", http.MethodGet, "/v2/team/other/referrers/" + digest, http.StatusForbidden},
+		{"read an upload", http.MethodGet, "/v2/team/app/blobs/uploads/0123456789abcdef", http.StatusForbidden},
 	}
 	for _, tc := range cases {
 		h, _ := v2Backend(m, false)

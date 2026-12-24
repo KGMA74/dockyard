@@ -137,6 +137,9 @@ func buildTrivyArgs(server, cacheDir, imageRef string, insecure bool, timeout ti
 		"--cache-dir", cacheDir,
 		"--format", "json",
 		"--scanners", "vuln",
+		// On by default for JSON in recent versions: every package of the image
+		// would be stored with each report.
+		"--list-all-pkgs=false",
 		"--quiet",
 	}
 	if timeout > 0 {

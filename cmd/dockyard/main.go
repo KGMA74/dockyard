@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"dockyard/config"
 	"dockyard/internal/server"
 )
 
@@ -32,6 +33,19 @@ func gracefulShutdown(apiServer *http.Server, done chan bool) {
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+
+	if len(os.Args) > 1 {
+		if os.Args[1] != "fix-permissions" {
+			slog.Error("unknown command, only fix-permissions exists; without one the server starts", "command", os.Args[1])
+			os.Exit(2)
+		}
+		runFixPermissions()
+		return
+	}
+	if err := checkWritable(config.Load().StoragePath); err != nil {
+		slog.Error("storage is not writable", "err", err)
+		os.Exit(1)
+	}
 
 	srv, tracingShutdown := server.NewServer()
 	defer func() {

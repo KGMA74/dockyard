@@ -1,6 +1,10 @@
 package reference
 
-import "regexp"
+import (
+	"errors"
+	"net/http"
+	"regexp"
+)
 
 // V2Route identifies which Registry V2 endpoint a path addresses.
 type V2Route int
@@ -14,6 +18,7 @@ const (
 	RouteBlob                      // /v2/<name>/blobs/<digest>
 	RouteUploadInit                // /v2/<name>/blobs/uploads/
 	RouteUpload                    // /v2/<name>/blobs/uploads/<id>
+	RouteReferrers                 // /v2/<name>/referrers/<digest>
 )
 
 // V2Path is a parsed Registry V2 request path. Ref holds the tag or digest of
@@ -32,6 +37,7 @@ var (
 	reV2Blob       = regexp.MustCompile(`^/v2/(.+)/blobs/(sha256:[^/]+)$`)
 	reV2UploadInit = regexp.MustCompile(`^/v2/(.+)/blobs/uploads/$`)
 	reV2Upload     = regexp.MustCompile(`^/v2/(.+)/blobs/uploads/([^/]+)$`)
+	reV2Referrers  = regexp.MustCompile(`^/v2/(.+)/referrers/([^/]+)$`)
 )
 
 // ParseV2Path is the single place a V2 path is split into route, repository
@@ -61,6 +67,9 @@ func ParseV2Path(path string) V2Path {
 	if m := reV2Upload.FindStringSubmatch(path); m != nil {
 		return V2Path{Route: RouteUpload, Name: m[1], Ref: m[2]}
 	}
+	if m := reV2Referrers.FindStringSubmatch(path); m != nil {
+		return V2Path{Route: RouteReferrers, Name: m[1], Ref: m[2]}
+	}
 	return V2Path{Route: RouteUnknown}
 }
 
@@ -75,7 +84,7 @@ func (p V2Path) Validate() error {
 			return err
 		}
 		return CheckReference(p.Ref)
-	case RouteBlob:
+	case RouteBlob, RouteReferrers:
 		if err := CheckName(p.Name); err != nil {
 			return err
 		}
@@ -87,6 +96,16 @@ func (p V2Path) Validate() error {
 		return CheckUploadID(p.Ref)
 	}
 	return nil
+}
+
+// V2Error gives the HTTP status and Registry V2 code for a validation error.
+// Reading a tag no push could have created is a plain "not found": that is
+// what the specification, and its conformance suite, expect.
+func V2Error(method string, err error) (int, string) {
+	if errors.Is(err, ErrInvalidTag) && (method == http.MethodGet || method == http.MethodHead) {
+		return http.StatusNotFound, "MANIFEST_UNKNOWN"
+	}
+	return http.StatusBadRequest, V2ErrorCode(err)
 }
 
 // V2ErrorCode maps a validation error to its Registry V2 error code.

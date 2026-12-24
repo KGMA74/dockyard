@@ -48,7 +48,13 @@ func PrincipalFromRequest(r *http.Request) (Principal, bool) {
 // split by reference.ParseV2Path — the same function the handlers route with —
 // so the repository authorized here is exactly the one that gets served.
 func v2Scope(r *http.Request) (Action, string) {
-	repo := reference.ParseV2Path(r.URL.Path).Name
+	route := reference.ParseV2Path(r.URL.Path)
+	repo := route.Name
+	// Following or cancelling an upload is part of pushing: reading an upload
+	// must not be open to readers, nor cancelling one reserved to admins.
+	if route.Route == reference.RouteUpload {
+		return ActionPush, repo
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		return ActionPull, repo
@@ -126,7 +132,8 @@ func (m *Manager) V2Middleware(anonymousPull bool) func(http.Handler) http.Handl
 			// "team-a/../team-b/app" satisfies the pattern "team-a/*" yet
 			// resolves to someone else's repository.
 			if err := route.Validate(); err != nil {
-				writeV2Error(w, http.StatusBadRequest, reference.V2ErrorCode(err), err.Error())
+				status, code := reference.V2Error(r.Method, err)
+				writeV2Error(w, status, code, err.Error())
 				return
 			}
 			action, repo := v2Scope(r)

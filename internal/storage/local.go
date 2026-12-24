@@ -320,6 +320,7 @@ func (b *LocalBackend) DeleteManifest(name, ref string) error {
 	if len(indexRaw) > 0 {
 		b.pruneOrphanChildManifests(name, indexRaw)
 	}
+	dropReferrers(b, name, digest, 0)
 
 	// If no manifests remain, the repository is empty — drop it entirely so it
 	// no longer shows up in ListRepositories (which detects repos by walking
@@ -343,6 +344,27 @@ func (b *LocalBackend) removeRepoDir(name string) error {
 	}
 	_ = os.Remove(dir) // fails when nested repositories remain, as intended
 	return nil
+}
+
+// ListManifests returns the digest of every manifest of a repository.
+func (b *LocalBackend) ListManifests(name string) ([]string, error) {
+	if err := reference.CheckName(name); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(filepath.Join(b.repoDir(name), "manifests"))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	digests := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if digest := "sha256:" + e.Name(); reference.ValidDigest(digest) {
+			digests = append(digests, digest)
+		}
+	}
+	return digests, nil
 }
 
 // DeleteTag removes one tag and leaves the manifest it points at.
@@ -586,6 +608,10 @@ func (b *LocalBackend) pruneOrphanChildManifests(name string, deletedIndexRaw []
 	if err != nil {
 		return
 	}
+	tagged, err := taggedDigests(b, name)
+	if err != nil {
+		return
+	}
 	stillReferenced := make(map[string]struct{})
 	for _, e := range entries {
 		raw, err := os.ReadFile(filepath.Join(manifDir, e.Name()))
@@ -597,7 +623,7 @@ func (b *LocalBackend) pruneOrphanChildManifests(name string, deletedIndexRaw []
 		}
 	}
 	for _, child := range children {
-		if _, ok := stillReferenced[child]; ok {
+		if _, ok := stillReferenced[child]; ok || tagged[child] {
 			continue
 		}
 		// Child digests come from manifest JSON a client pushed — validate
@@ -606,6 +632,7 @@ func (b *LocalBackend) pruneOrphanChildManifests(name string, deletedIndexRaw []
 			continue
 		}
 		_ = os.Remove(b.manifestPath(name, child))
+		dropReferrers(b, name, child, 0)
 	}
 }
 
