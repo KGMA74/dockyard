@@ -263,8 +263,29 @@ persistence:
 resources: {}
 
 podAnnotations: {}
-podSecurityContext: {}
-securityContext: {}
+# Dockyard never needs root. These defaults satisfy the "restricted" Pod
+# Security Standard, except for the volumePermissions init container below.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Images up to 0.10.x ran as root and left root-owned files on the volume.
+# This init container hands them over to the account above; once done it
+# returns at once. fsGroup alone is not enough: hostPath-based volumes (k3s'
+# local-path among them) ignore it. Turn it off in a namespace that enforces
+# the "restricted" standard, on a new volume.
+volumePermissions:
+  enabled: true
 
 nodeSelector: {}
 tolerations: []

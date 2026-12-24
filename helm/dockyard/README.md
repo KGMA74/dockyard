@@ -166,6 +166,7 @@ The volume is mounted at `registry.storage.path` **with both storage backends**.
 | Name                          | Description                              | Value          |
 | ------------------------------- | ------------------------------------------- | ---------------- |
 | `persistence.enabled`             | Create a PVC mounted at `registry.storage.path` (both backends) | `true`         |
+| `volumePermissions.enabled`       | Init container (root) that hands a volume written by 0.10.x or earlier to the non-root account; does nothing once done. Turn it off under the `restricted` Pod Security Standard | `true` |
 | `persistence.storageClass`        | StorageClass to use                         | `""`           |
 | `persistence.accessMode`          | PVC access mode                             | `ReadWriteOnce`|
 | `persistence.size`                | PVC size                                    | `10Gi`         |

@@ -39,11 +39,13 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # not shipped by default: the server downloads it at startup into the cache
 # volume. For an air-gapped install (TRIVY_OFFLINE=true), build with
 # --build-arg TRIVY_JAVA_DB=true to ship it as well.
-FROM aquasec/trivy:0.56.2 AS trivy
+# The digest matters as much as the version: in March 2026 malicious images
+# were pushed under trivy version tags (GHSA-69fq-xp46-6x23).
+FROM aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 AS trivy
 ARG TRIVY_JAVA_DB=false
 RUN trivy --cache-dir /trivy-cache image --download-db-only \
     && if [ "$TRIVY_JAVA_DB" = "true" ]; then trivy --cache-dir /trivy-cache image --download-java-db-only; fi \
-    && mkdir -p /empty-tmp
+    && mkdir -p /empty-tmp /empty-data/registry
 
 # ── Stage 4 : Final image ─────────────────────────────────────────────────────
 FROM scratch
@@ -51,10 +53,15 @@ FROM scratch
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /app/dockyard /dockyard
 COPY --from=trivy /usr/local/bin/trivy /trivy
-COPY --from=trivy /trivy-cache /opt/trivy-cache
+COPY --from=trivy --chown=65532:65532 /trivy-cache /opt/trivy-cache
 # scratch has no /tmp. Dockyard points trivy's TMPDIR at <cache>/tmp on the
 # volume; this one is for running /trivy by hand (kubectl exec).
 COPY --from=trivy --chmod=1777 /empty-tmp /tmp
+
+# Never root. A new volume mounted on /data or /data/registry takes this
+# owner; one written by an older image is converted with fix-permissions.
+COPY --from=trivy --chown=65532:65532 /empty-data /data
+USER 65532:65532
 
 EXPOSE 8080
 
