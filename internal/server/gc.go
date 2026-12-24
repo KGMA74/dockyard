@@ -65,6 +65,13 @@ func (s *Server) cleanHistory(now time.Time) {
 	} else if n > 0 {
 		slog.Info("maintenance: removed finished webhook and replication deliveries", "count", n)
 	}
+	if s.libraryCache != nil {
+		if freed, err := s.libraryCache.Trim(); err != nil {
+			slog.Error("maintenance: library cache cleanup failed", "err", err)
+		} else if freed > 0 {
+			slog.Info("maintenance: trimmed the cache of public libraries", "freed", gcHumanSize(freed))
+		}
+	}
 	if s.scanDispatcher == nil {
 		return
 	}

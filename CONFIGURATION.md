@@ -64,6 +64,9 @@ Embedded mode only. The [libraries guide](./LIBRARIES.md) covers publishing and 
 | `PACKAGES_ENABLED` | `false` | Serves `/maven` and `/npm` |
 | `PACKAGES_PUBLIC_URL` | *required when enabled* | Address build tools use, with no path: `https://registry.example.com` |
 | `PACKAGES_MAX_UPLOAD_MB` | `100` | Largest file. An npm publication is held in memory whole |
+| `PACKAGES_MAVEN_UPSTREAM` | | Public Maven registry to cache at `/cache/maven`, e.g. `https://repo.maven.apache.org/maven2` |
+| `PACKAGES_NPM_UPSTREAM` | | Public npm registry to cache at `/cache/npm`, e.g. `https://registry.npmjs.org` |
+| `PACKAGES_CACHE_MAX_MB` | `5120` | Size of that cache on the volume; the files unused for longest go first |
 
 > Before enabling: image names starting with `pkg/` become reserved. Dockyard logs a warning for each existing image this makes unreachable.
 

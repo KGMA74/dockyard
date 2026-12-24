@@ -17,16 +17,8 @@ import (
 // same call the handlers route with.
 func (m *Manager) PackageMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		username, password, ok := r.BasicAuth()
-		var p Principal
-		if ok {
-			p, ok = m.authenticate(username, password)
-		}
+		p, ok := m.basicAccount(w, r)
 		if !ok {
-			// Maven and Gradle first try without credentials and give up
-			// unless the answer names the Basic scheme.
-			w.Header().Set("WWW-Authenticate", `Basic realm="Dockyard"`)
-			WritePackageError(w, http.StatusUnauthorized, "authentication required: use a Dockyard account or a robot account")
 			return
 		}
 		path, err := reference.ParsePackagePath(r.Method, r.URL.Path)
@@ -53,6 +45,32 @@ func (m *Manager) PackageMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, WithPrincipal(r, p))
 	})
+}
+
+// AccountMiddleware lets any account in, whatever its repository patterns:
+// what is behind it is public elsewhere. It still takes an account, or
+// Dockyard would serve the whole internet.
+func (m *Manager) AccountMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p, ok := m.basicAccount(w, r); ok {
+			next.ServeHTTP(w, WithPrincipal(r, p))
+		}
+	})
+}
+
+// basicAccount identifies the caller, or answers 401.
+func (m *Manager) basicAccount(w http.ResponseWriter, r *http.Request) (Principal, bool) {
+	username, password, ok := r.BasicAuth()
+	if ok {
+		if p, ok := m.authenticate(username, password); ok {
+			return p, true
+		}
+	}
+	// Maven and Gradle first try without credentials and give up unless the
+	// answer names the Basic scheme.
+	w.Header().Set("WWW-Authenticate", `Basic realm="Dockyard"`)
+	WritePackageError(w, http.StatusUnauthorized, "authentication required: use a Dockyard account or a robot account")
+	return Principal{}, false
 }
 
 // WritePackageError answers with the {"error": …} body npm prints; Maven and

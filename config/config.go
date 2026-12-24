@@ -145,6 +145,10 @@ type Config struct {
 	// Libraries: Maven and npm repositories on /maven and /npm, stored next
 	// to the images (embedded mode only).
 	PackagesEnabled bool
+	// Public registries cached at /cache/maven and /cache/npm; "" = off.
+	PackagesMavenUpstream string
+	PackagesNpmUpstream   string
+	PackagesCacheMaxMB    int
 
 	// Nightly copy of the database to S3. Each BACKUP_S3_* setting falls back
 	// to its S3_* counterpart.
@@ -249,6 +253,10 @@ func Load() *Config {
 		BackupS3Secure:       getEnv("BACKUP_S3_SECURE", getEnv("S3_SECURE", "false")) == "true",
 		BackupS3Prefix:       strings.Trim(getEnv("BACKUP_S3_PREFIX", "backups"), "/") + "/",
 		BackupKeep:           getEnvInt("BACKUP_KEEP", 30),
+
+		PackagesMavenUpstream: strings.TrimRight(getEnv("PACKAGES_MAVEN_UPSTREAM", ""), "/"),
+		PackagesNpmUpstream:   strings.TrimRight(getEnv("PACKAGES_NPM_UPSTREAM", ""), "/"),
+		PackagesCacheMaxMB:    getEnvInt("PACKAGES_CACHE_MAX_MB", 5120),
 
 		PackagesEnabled:     getEnv("PACKAGES_ENABLED", "false") == "true",
 		PackagesPublicURL:   strings.TrimRight(getEnv("PACKAGES_PUBLIC_URL", ""), "/"),

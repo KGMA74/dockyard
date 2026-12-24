@@ -166,6 +166,12 @@ libraries:
   # Largest file accepted. An npm publication is held in memory whole: keep
   # resources.limits.memory well above this.
   maxUploadMB: 100
+  # Also serve public libraries from a cache on the volume, at /cache/maven
+  # and /cache/npm. Empty = off. Leave room for maxMB on the volume.
+  cache:
+    maven: ""  # https://repo.maven.apache.org/maven2
+    npm: ""    # https://registry.npmjs.org
+    maxMB: 5120
 
 tls:
   # off | static | self-signed | acme — served natively by Dockyard.

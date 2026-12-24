@@ -7,6 +7,7 @@ Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript et Type
 - [Activer](#activer)
 - [Créer les comptes](#créer-les-comptes)
 - [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [GitHub Actions](#github-actions)
+- [Mettre en cache Maven Central et npmjs](#mettre-en-cache-maven-central-et-npmjs)
 - [Les règles à connaître](#les-règles-à-connaître)
 - [Quand ça ne marche pas](#quand-ça-ne-marche-pas)
 - [Exploitation](#exploitation)
@@ -213,6 +214,34 @@ Limitez-le à `refs/tags/v*` si seuls les tags de version doivent publier. Un ag
 | `npm-tag` | dist-tag npm ; par défaut `latest`, ou `next` pour une pré-version |
 
 Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`.
+
+## Mettre en cache Maven Central et npmjs
+
+```env
+PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2
+PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org
+```
+
+Dockyard sert alors aussi les librairies publiques, depuis un cache sur son volume. Les builds vont plus vite, et ce qui a déjà été téléchargé reste disponible quand le registre public tombe. Utilisez ces adresses à la place des adresses publiques :
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://registry.example.com/cache/maven")   // à la place de mavenCentral()
+        credentials { username = System.getenv("DOCKYARD_USER"); password = System.getenv("DOCKYARD_TOKEN") }
+    }
+}
+```
+
+```ini
+# .npmrc
+registry=https://registry.example.com/cache/npm/
+//registry.example.com/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}
+```
+
+Les librairies publiques et privées gardent volontairement des adresses séparées : quelqu'un qui publie un paquet public sous le nom d'une de vos librairies ne peut pas le faire entrer dans vos builds. Le cache refuse aussi toute librairie, et tout scope npm, publiés ici. N'importe quel compte peut le lire.
+
+Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé.
 
 ## Les règles à connaître
 

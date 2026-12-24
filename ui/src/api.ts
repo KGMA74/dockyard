@@ -404,6 +404,8 @@ export async function getPackages(): Promise<{
   enabled: boolean
   /** Address build tools use; differs from this page's behind some proxies. */
   public_url: string
+  /** Public registries cached at /cache/maven and /cache/npm. */
+  cached: { maven: boolean; npm: boolean }
   packages: Library[]
   total: number
 }> {

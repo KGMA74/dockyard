@@ -17,9 +17,18 @@ import (
 type Admin struct {
 	svc       *Service
 	publicURL string
+	cached    Cached
 }
 
-func NewAdmin(svc *Service, publicURL string) *Admin { return &Admin{svc: svc, publicURL: publicURL} }
+// Cached tells the console which public registries are cached here.
+type Cached struct {
+	Maven bool `json:"maven"`
+	Npm   bool `json:"npm"`
+}
+
+func NewAdmin(svc *Service, publicURL string, cached Cached) *Admin {
+	return &Admin{svc: svc, publicURL: publicURL, cached: cached}
+}
 
 // Summary is one library in the list.
 type Summary struct {
@@ -45,7 +54,7 @@ type Version struct {
 // List — GET /api/admin/packages
 func (a *Admin) List(c echo.Context) error {
 	if a.svc == nil {
-		return c.JSON(http.StatusOK, map[string]any{"enabled": false, "public_url": "", "packages": []Summary{}, "total": 0})
+		return c.JSON(http.StatusOK, map[string]any{"enabled": false, "public_url": "", "packages": []Summary{}, "total": 0, "cached": a.cached})
 	}
 	rows, err := a.svc.db.ListPackageVersions()
 	if err != nil {
@@ -72,7 +81,7 @@ func (a *Admin) List(c echo.Context) error {
 			}
 		}
 	}
-	return c.JSON(http.StatusOK, map[string]any{"enabled": true, "public_url": a.publicURL, "packages": out, "total": len(out)})
+	return c.JSON(http.StatusOK, map[string]any{"enabled": true, "public_url": a.publicURL, "packages": out, "total": len(out), "cached": a.cached})
 }
 
 // latest is what an install without a version gets: npm's dist-tag, else the

@@ -7,6 +7,7 @@ Dockyard can host your private Java, Kotlin, JavaScript and TypeScript libraries
 - [Turn it on](#turn-it-on)
 - [Create the accounts](#create-the-accounts)
 - [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [GitHub Actions](#github-actions)
+- [Cache Maven Central and npmjs](#cache-maven-central-and-npmjs)
 - [Rules worth knowing](#rules-worth-knowing)
 - [When it does not work](#when-it-does-not-work)
 - [Operations](#operations)
@@ -213,6 +214,34 @@ Limit it to `refs/tags/v*` if only version tags may publish. An agent or a servi
 | `npm-tag` | npm dist-tag; by default `latest`, or `next` for a pre-release |
 
 For Maven, the action provides the `settings.xml` when the project has none; the repository's `<id>` must then be `dockyard`.
+
+## Cache Maven Central and npmjs
+
+```env
+PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2
+PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org
+```
+
+Dockyard then serves public libraries too, from a cache on its volume. Builds get faster, and what was already downloaded stays available when the public registry is down. Use these addresses instead of the public ones:
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://registry.example.com/cache/maven")   // instead of mavenCentral()
+        credentials { username = System.getenv("DOCKYARD_USER"); password = System.getenv("DOCKYARD_TOKEN") }
+    }
+}
+```
+
+```ini
+# .npmrc
+registry=https://registry.example.com/cache/npm/
+//registry.example.com/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}
+```
+
+Public and private libraries keep separate addresses on purpose: someone who publishes a public package under the name of one of yours cannot get it into your builds. The cache also refuses any library, and any npm scope, that is published here. Any account may read it.
+
+Gradle plugins come from their own portal, which is not cached. `npm audit` is not relayed.
 
 ## Rules worth knowing
 

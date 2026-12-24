@@ -203,6 +203,7 @@ jobs:
           REGISTRY_STORAGE_PATH=/tmp/dockyard-data PORT=5000 \
           AUTH_USERNAME=admin AUTH_PASSWORD=changeme123 JWT_SECRET=ci-libraries-secret \
           PACKAGES_ENABLED=true PACKAGES_PUBLIC_URL="$DOCKYARD_URL" \
+          PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2 PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org \
           nohup /tmp/dockyard > /tmp/dockyard.log 2>&1 &
           curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$DOCKYARD_URL/health"
           jwt="$(curl -sf "$DOCKYARD_URL/api/admin/auth/login" -H 'Content-Type: application/json' \

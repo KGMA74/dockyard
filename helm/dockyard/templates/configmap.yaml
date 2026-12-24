@@ -87,6 +87,11 @@ data:
   {{- end }}
   PACKAGES_ENABLED: "true"
   PACKAGES_PUBLIC_URL: {{ $url | quote }}
+  {{- with .Values.libraries.cache }}
+  PACKAGES_MAVEN_UPSTREAM: {{ .maven | default "" | quote }}
+  PACKAGES_NPM_UPSTREAM: {{ .npm | default "" | quote }}
+  PACKAGES_CACHE_MAX_MB: {{ .maxMB | default 5120 | toString | quote }}
+  {{- end }}
   PACKAGES_MAX_UPLOAD_MB: {{ .Values.libraries.maxUploadMB | default 100 | toString | quote }}
   {{- end }}
   REQUIRE_SIGNED_PUSH: {{ (.Values.signing).enabled | default false | toString | quote }}

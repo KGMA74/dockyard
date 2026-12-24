@@ -22,6 +22,7 @@ import (
 	"dockyard/internal/store"
 	"dockyard/internal/tlsutil"
 	"dockyard/internal/tracing"
+	"dockyard/internal/upstream"
 )
 
 type mode string
@@ -34,6 +35,9 @@ const (
 
 type Server struct {
 	backups *backup.Service // nil = BACKUP_ENABLED is off
+
+	libraryCache  *upstream.Cache // nil = public libraries are not cached
+	cachedFormats packages.Cached
 
 	port            int
 	mode            mode

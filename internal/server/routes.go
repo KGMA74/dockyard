@@ -24,6 +24,7 @@ import (
 	"dockyard/internal/store"
 	"dockyard/internal/tagrule"
 	uiassets "dockyard/internal/ui"
+	"dockyard/internal/upstream"
 	"dockyard/internal/v2"
 	"dockyard/internal/version"
 	"dockyard/internal/webhooks"
@@ -237,9 +238,21 @@ func (s *Server) RegisterRoutes() http.Handler {
 			packages.NewHandler(s.packages, s.packagesPublicURL, s.packagesMaxBytes, auditor))
 	}
 
+	var libraryCache http.Handler
+	if s.libraryCache != nil {
+		libraryCache = s.auth.AccountMiddleware(s.libraryCache)
+	}
+
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			path := c.Request().URL.Path
+			if strings.HasPrefix(path, upstream.Prefix) {
+				if libraryCache == nil {
+					return c.JSON(http.StatusNotFound, map[string]string{"error": "public libraries are not cached on this server"})
+				}
+				libraryCache.ServeHTTP(c.Response(), c.Request())
+				return nil
+			}
 			if path == "/v2/token" {
 				// The token endpoint must stay outside the auth wrapper — it
 				// is where clients go to authenticate in the first place.
@@ -384,7 +397,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 
 	// Libraries: the list answers in every configuration (it tells the
 	// console whether the feature is on).
-	lh := packages.NewAdmin(s.packages, s.packagesPublicURL)
+	lh := packages.NewAdmin(s.packages, s.packagesPublicURL, s.cachedFormats)
 	api.GET("/packages", lh.List)
 	api.GET("/packages/versions", lh.Versions, repoScoped)
 	api.DELETE("/packages/versions", lh.Delete, auth.RequireAdmin, repoScoped)

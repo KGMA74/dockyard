@@ -96,6 +96,8 @@ Private Maven and npm repositories on `/maven` and `/npm`, next to the images: s
 | `libraries.enabled`           | Serve `/maven` and `/npm`                                                        | `false`  |
 | `libraries.publicURL`         | Address build tools use, with no path. Empty = `https://<first ingress host>`    | `""`     |
 | `libraries.maxUploadMB`       | Largest file. An npm publication is held in memory whole                         | `100`    |
+| `libraries.cache.maven`, `.npm` | Public registries to cache at `/cache/maven` and `/cache/npm`                      | `""`     |
+| `libraries.cache.maxMB`       | Size of that cache on the volume                                                  | `5120`   |
 
 ### Signed push (cosign)
 

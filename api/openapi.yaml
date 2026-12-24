@@ -815,12 +815,19 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [enabled, public_url, packages, total]
+                required: [enabled, public_url, packages, total, cached]
                 properties:
                   enabled: { type: boolean }
                   public_url:
                     type: string
                     description: Address build tools use (PACKAGES_PUBLIC_URL).
+                  cached:
+                    type: object
+                    description: Public registries served from a cache at /cache/maven and /cache/npm.
+                    required: [maven, npm]
+                    properties:
+                      maven: { type: boolean }
+                      npm: { type: boolean }
                   packages:
                     type: array
                     items: { $ref: "#/components/schemas/Library" }

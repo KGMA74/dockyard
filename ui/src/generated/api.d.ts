@@ -1687,6 +1687,11 @@ export interface paths {
                             enabled: boolean;
                             /** @description Address build tools use (PACKAGES_PUBLIC_URL). */
                             public_url: string;
+                            /** @description Public registries served from a cache at /cache/maven and /cache/npm. */
+                            cached: {
+                                maven: boolean;
+                                npm: boolean;
+                            };
                             packages: components["schemas"]["Library"][];
                             total: number;
                         };

@@ -29,6 +29,11 @@ describe('guides', () => {
     )
   })
   it('allow plain HTTP in Gradle only when the registry uses it', () => {
+    const cached = { ...ctx, cached: { maven: true, npm: true } }
+    expect(guideSteps('gradle', 'install', cached)[1].code).not.toContain('mavenCentral()')
+    expect(guideSteps('gradle', 'install', cached)[1].code).toContain('/cache/maven")')
+    expect(guideSteps('npm', 'install', cached)[1].code).toContain('/cache/npm/:_auth=')
+    expect(guideSteps('npm', 'publish', cached)[1].code).not.toContain('/cache/')
     const code = (url: string) => guideSteps('gradle', 'install', { ...ctx, url })[1].code
     expect(code('https://r.example.com')).not.toContain('isAllowInsecureProtocol')
     expect(code('http://localhost:8080')).toContain('isAllowInsecureProtocol = true')

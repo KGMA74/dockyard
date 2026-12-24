@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"dockyard/config"
 	"dockyard/internal/packages"
 	"dockyard/internal/reference"
+	"dockyard/internal/upstream"
 
 	"github.com/labstack/echo/v4"
 )
@@ -38,6 +40,28 @@ func (s *Server) enablePackages(cfg *config.Config) error {
 	s.packages = svc
 	s.packagesPublicURL = cfg.PackagesPublicURL
 	s.packagesMaxBytes = int64(cfg.PackagesMaxUploadMB) << 20
+	for _, address := range []string{cfg.PackagesMavenUpstream, cfg.PackagesNpmUpstream} {
+		if address == "" {
+			continue
+		}
+		if err := upstream.CheckURL(address); err != nil {
+			return fmt.Errorf("PACKAGES_MAVEN_UPSTREAM / PACKAGES_NPM_UPSTREAM: %w", err)
+		}
+	}
+	if cfg.PackagesMavenUpstream != "" || cfg.PackagesNpmUpstream != "" {
+		if cfg.PackagesCacheMaxMB <= 0 {
+			return errors.New("PACKAGES_CACHE_MAX_MB must be positive")
+		}
+		s.libraryCache, err = upstream.New(upstream.Config{
+			Maven: cfg.PackagesMavenUpstream, Npm: cfg.PackagesNpmUpstream, PublicURL: cfg.PackagesPublicURL,
+			Dir: filepath.Join(cfg.StoragePath, "library-cache"), MaxBytes: int64(cfg.PackagesCacheMaxMB) << 20,
+			IsPrivate: s.store.HasPackage,
+		})
+		if err != nil {
+			return err
+		}
+		s.cachedFormats = packages.Cached{Maven: cfg.PackagesMavenUpstream != "", Npm: cfg.PackagesNpmUpstream != ""}
+	}
 	go s.warnReservedImages()
 	return nil
 }
