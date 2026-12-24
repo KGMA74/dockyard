@@ -9,7 +9,7 @@ inputs:
     description: Robot account, e.g. robot+ci-libraries
     required: true
   token:
-    description: The robot's secret. Leave empty for a robot that trusts this repository; the job then needs "id-token: write".
+    description: "The robot's secret. Leave empty for a robot that trusts this repository; the job then needs the permission id-token: write."
     default: ""
   audience:
     description: Without a token, the audience set on the robot (the registry's address)
