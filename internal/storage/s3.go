@@ -378,10 +378,13 @@ func (s *S3Backend) DeleteManifest(name, ref string) error {
 	prefix := fmt.Sprintf("manifests/%s/", name)
 	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
 		Prefix:    prefix,
-		Recursive: true,
+		Recursive: false, // nested repositories share the prefix
 	}) {
 		if obj.Err != nil {
 			return obj.Err
+		}
+		if strings.HasSuffix(obj.Key, "/") {
+			continue // prefix of a nested repository
 		}
 		data, err := s.getObjectBytes(ctx, obj.Key)
 		if err != nil {
@@ -495,7 +498,8 @@ func (s *S3Backend) ListTags(name string) ([]string, error) {
 			return nil, obj.Err
 		}
 		tag := strings.TrimPrefix(obj.Key, prefix)
-		if tag != "" && !strings.HasPrefix(tag, "sha256:") {
+		// A trailing slash is the prefix of a nested repository, not a tag.
+		if tag != "" && !strings.HasPrefix(tag, "sha256:") && !strings.HasSuffix(tag, "/") {
 			tags = append(tags, tag)
 		}
 	}
@@ -528,10 +532,13 @@ func (s *S3Backend) DeleteRepository(name string) error {
 	found := false
 	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
 		Prefix:    prefix,
-		Recursive: true,
+		Recursive: false, // nested repositories share the prefix
 	}) {
 		if obj.Err != nil {
 			return obj.Err
+		}
+		if strings.HasSuffix(obj.Key, "/") {
+			continue // prefix of a nested repository
 		}
 		found = true
 		if err := s.client.RemoveObject(ctx, s.bucket, obj.Key, minio.RemoveObjectOptions{}); err != nil {
@@ -542,6 +549,30 @@ func (s *S3Backend) DeleteRepository(name string) error {
 		return fmt.Errorf("repository %q not found", name)
 	}
 	return nil
+}
+
+// DeleteTag removes one tag and leaves the manifest it points at.
+func (s *S3Backend) DeleteTag(name, tag string) error {
+	if err := reference.CheckName(name); err != nil {
+		return err
+	}
+	if err := reference.CheckTag(tag); err != nil {
+		return err
+	}
+	return s.client.RemoveObject(context.Background(), s.bucket,
+		fmt.Sprintf("manifests/%s/%s", name, tag), minio.RemoveObjectOptions{})
+}
+
+// DropManifest removes a manifest no tag points at any more.
+func (s *S3Backend) DropManifest(name, digest string) error {
+	if err := reference.CheckName(name); err != nil {
+		return err
+	}
+	if err := reference.CheckDigest(digest); err != nil {
+		return err
+	}
+	return s.client.RemoveObject(context.Background(), s.bucket,
+		fmt.Sprintf("manifests/%s/%s", name, digest), minio.RemoveObjectOptions{})
 }
 
 // ── GC helpers (mirrors LocalBackend, enables GC in S3 mode) ─────────────────

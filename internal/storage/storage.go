@@ -3,6 +3,8 @@ package storage
 import (
 	"io"
 	"time"
+
+	"dockyard/internal/reference"
 )
 
 // Backend is the common interface for all storage backends.
@@ -39,8 +41,31 @@ type Backend interface {
 	Stats() (StorageStats, error)
 }
 
+// ManifestEditor is implemented by backends that can remove a tag and a
+// manifest separately. DeleteManifest removes both together, which is what
+// the registry protocol wants but not what replacing a library's manifest
+// (new content, same tag) or dropping an npm dist-tag needs.
+type ManifestEditor interface {
+	// DeleteTag removes one tag and leaves the manifest it points at.
+	DeleteTag(name, tag string) error
+	// DropManifest removes a manifest no tag points at any more.
+	DropManifest(name, digest string) error
+}
+
+// ImageRepositories drops the repositories that hold libraries (pkg/…) from
+// a listing: they are browsed on their own page, not as images.
+func ImageRepositories(repos []string) []string {
+	images := make([]string, 0, len(repos))
+	for _, repo := range repos {
+		if !reference.IsPackageRepo(repo) {
+			images = append(images, repo)
+		}
+	}
+	return images
+}
+
 type StorageStats struct {
 	TotalSize int64
 	BlobCount int
-	RepoCount int
+	RepoCount int // images only, libraries excluded
 }

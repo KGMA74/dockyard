@@ -326,7 +326,49 @@ func (b *LocalBackend) DeleteManifest(name, ref string) error {
 	// for a "tags" directory, and an empty one would otherwise still match).
 	manifestsDir := filepath.Join(b.repoDir(name), "manifests")
 	if remaining, err := os.ReadDir(manifestsDir); err == nil && len(remaining) == 0 {
-		_ = os.RemoveAll(b.repoDir(name))
+		_ = b.removeRepoDir(name)
+	}
+	return nil
+}
+
+// removeRepoDir drops a repository's own tags and manifests. Its directory
+// goes only when nothing else is in it: "team/app" lives inside "team", and
+// deleting the repository "team" must not take "team/app" with it.
+func (b *LocalBackend) removeRepoDir(name string) error {
+	dir := b.repoDir(name)
+	for _, own := range []string{"tags", "manifests"} {
+		if err := os.RemoveAll(filepath.Join(dir, own)); err != nil {
+			return err
+		}
+	}
+	_ = os.Remove(dir) // fails when nested repositories remain, as intended
+	return nil
+}
+
+// DeleteTag removes one tag and leaves the manifest it points at.
+func (b *LocalBackend) DeleteTag(name, tag string) error {
+	if err := reference.CheckName(name); err != nil {
+		return err
+	}
+	if err := reference.CheckTag(tag); err != nil {
+		return err
+	}
+	if err := os.Remove(b.tagPath(name, tag)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// DropManifest removes a manifest no tag points at any more.
+func (b *LocalBackend) DropManifest(name, digest string) error {
+	if err := reference.CheckName(name); err != nil {
+		return err
+	}
+	if err := reference.CheckDigest(digest); err != nil {
+		return err
+	}
+	if err := os.Remove(b.manifestPath(name, digest)); err != nil && !os.IsNotExist(err) {
+		return err
 	}
 	return nil
 }
@@ -395,11 +437,14 @@ func (b *LocalBackend) DeleteRepository(name string) error {
 	if err := reference.CheckName(name); err != nil {
 		return err
 	}
-	dir := b.repoDir(name)
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return fmt.Errorf("repository %q not found", name)
+	// The directory alone proves nothing: "team" also exists on disk as the
+	// parent of "team/app".
+	if _, err := os.Stat(filepath.Join(b.repoDir(name), "tags")); os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(b.repoDir(name), "manifests")); os.IsNotExist(err) {
+			return fmt.Errorf("repository %q not found", name)
+		}
 	}
-	return os.RemoveAll(dir)
+	return b.removeRepoDir(name)
 }
 
 func (b *LocalBackend) TagPushedAt(name, tag string) (time.Time, error) {
@@ -430,7 +475,7 @@ func (b *LocalBackend) Stats() (StorageStats, error) {
 	return StorageStats{
 		TotalSize: total,
 		BlobCount: len(blobs),
-		RepoCount: len(repos),
+		RepoCount: len(ImageRepositories(repos)),
 	}, nil
 }
 
