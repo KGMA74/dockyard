@@ -12,7 +12,13 @@ updates:
     directory: /ui
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
-    groups: { ui: { patterns: ["*"], update-types: [minor, patch] } }
+    groups:
+      ui: { patterns: ["*"], update-types: [minor, patch] }
+      # These only move together: each one pins the others.
+      build-tools: { patterns: ["vite", "@vitejs/*", "vitest", "@vitest/*"], update-types: [major] }
+    ignore:
+      # openapi-typescript, which generates the API types, takes TypeScript 5 only.
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/publish]
     schedule: { interval: weekly }
