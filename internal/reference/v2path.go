@@ -14,6 +14,7 @@ const (
 	RouteBlob                      // /v2/<name>/blobs/<digest>
 	RouteUploadInit                // /v2/<name>/blobs/uploads/
 	RouteUpload                    // /v2/<name>/blobs/uploads/<id>
+	RouteReferrers                 // /v2/<name>/referrers/<digest>
 )
 
 // V2Path is a parsed Registry V2 request path. Ref holds the tag or digest of
@@ -32,6 +33,7 @@ var (
 	reV2Blob       = regexp.MustCompile(`^/v2/(.+)/blobs/(sha256:[^/]+)$`)
 	reV2UploadInit = regexp.MustCompile(`^/v2/(.+)/blobs/uploads/$`)
 	reV2Upload     = regexp.MustCompile(`^/v2/(.+)/blobs/uploads/([^/]+)$`)
+	reV2Referrers  = regexp.MustCompile(`^/v2/(.+)/referrers/([^/]+)$`)
 )
 
 // ParseV2Path is the single place a V2 path is split into route, repository
@@ -61,6 +63,9 @@ func ParseV2Path(path string) V2Path {
 	if m := reV2Upload.FindStringSubmatch(path); m != nil {
 		return V2Path{Route: RouteUpload, Name: m[1], Ref: m[2]}
 	}
+	if m := reV2Referrers.FindStringSubmatch(path); m != nil {
+		return V2Path{Route: RouteReferrers, Name: m[1], Ref: m[2]}
+	}
 	return V2Path{Route: RouteUnknown}
 }
 
@@ -75,7 +80,7 @@ func (p V2Path) Validate() error {
 			return err
 		}
 		return CheckReference(p.Ref)
-	case RouteBlob:
+	case RouteBlob, RouteReferrers:
 		if err := CheckName(p.Name); err != nil {
 			return err
 		}

@@ -138,6 +138,8 @@ func PathClass(p string) string {
 			return "/v2/{name}/blobs"
 		case strings.Contains(p, "/manifests/"):
 			return "/v2/{name}/manifests"
+		case strings.Contains(p, "/referrers/"):
+			return "/v2/{name}/referrers"
 		case strings.HasSuffix(p, "/tags/list"):
 			return "/v2/{name}/tags/list"
 		default:

@@ -48,7 +48,13 @@ func PrincipalFromRequest(r *http.Request) (Principal, bool) {
 // split by reference.ParseV2Path — the same function the handlers route with —
 // so the repository authorized here is exactly the one that gets served.
 func v2Scope(r *http.Request) (Action, string) {
-	repo := reference.ParseV2Path(r.URL.Path).Name
+	route := reference.ParseV2Path(r.URL.Path)
+	repo := route.Name
+	// Following or cancelling an upload is part of pushing: reading an upload
+	// must not be open to readers, nor cancelling one reserved to admins.
+	if route.Route == reference.RouteUpload {
+		return ActionPush, repo
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		return ActionPull, repo

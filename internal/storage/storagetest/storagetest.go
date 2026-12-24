@@ -371,6 +371,93 @@ func RunBackendContract(t *testing.T, newBackend func(t *testing.T) storage.Back
 		}
 	})
 
+	t.Run("BlobsAreSeekable", func(t *testing.T) {
+		b := newBackend(t)
+		content := []byte("0123456789")
+		if err := b.PutBlob(Digest(content), bytes.NewReader(content), int64(len(content))); err != nil {
+			t.Fatal(err)
+		}
+		rc, _, err := b.GetBlob(Digest(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rc.Close() }()
+		seeker, ok := rc.(io.ReadSeeker)
+		if !ok {
+			t.Fatal("blob is not seekable: interrupted pulls could not resume")
+		}
+		if end, err := seeker.Seek(0, io.SeekEnd); err != nil || end != 10 {
+			t.Fatalf("Seek(end) = %d, %v", end, err)
+		}
+		if _, err := seeker.Seek(6, io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		if rest, err := io.ReadAll(seeker); err != nil || string(rest) != "6789" {
+			t.Errorf("rest = %q, %v", rest, err)
+		}
+	})
+
+	t.Run("DeletingAnImageDropsWhatIsAttachedToIt", func(t *testing.T) {
+		b := newBackend(t)
+		lister, ok := b.(storage.ManifestLister)
+		if !ok {
+			t.Skip("backend cannot list manifests")
+		}
+		put := func(ref string, m []byte) string {
+			t.Helper()
+			if ref == "" {
+				ref = Digest(m)
+			}
+			if err := b.PutManifest("app", ref, Digest(m), m); err != nil {
+				t.Fatal(err)
+			}
+			return Digest(m)
+		}
+		attachedTo := func(subject, layer string) []byte {
+			return fmt.Appendf(nil, `{"schemaVersion":2,"config":{"digest":%q},"layers":[],"subject":{"digest":%q}}`, Digest([]byte(layer)), subject)
+		}
+		image := put("v1", ManifestFor(Digest([]byte("a"))))
+		other := put("v2", ManifestFor(Digest([]byte("b"))))
+		sbom := put("", attachedTo(image, "sbom"))
+		put("", attachedTo(sbom, "signature of the sbom"))
+		keptTagged := put("report", attachedTo(image, "report"))
+		keptOther := put("", attachedTo(other, "sbom of v2"))
+
+		if err := b.DeleteManifest("app", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		left, err := lister.ListManifests("app")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{other, keptTagged, keptOther}
+		slices.Sort(left)
+		slices.Sort(want)
+		if !slices.Equal(left, want) {
+			t.Errorf("manifests left = %v, want %v", left, want)
+		}
+	})
+
+	t.Run("DeletingAnIndexKeepsItsTaggedChildren", func(t *testing.T) {
+		b := newBackend(t)
+		amd, arm := ManifestFor(Digest([]byte("amd"))), ManifestFor(Digest([]byte("arm")))
+		index := IndexFor(Digest(amd), Digest(arm))
+		for ref, m := range map[string][]byte{"v1-amd64": amd, Digest(arm): arm, "v1": index} {
+			if err := b.PutManifest("app", ref, Digest(m), m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := b.DeleteManifest("app", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := b.ManifestExists("app", Digest(amd)); !ok {
+			t.Error("the platform still tagged v1-amd64 is gone")
+		}
+		if ok, _ := b.ManifestExists("app", Digest(arm)); ok {
+			t.Error("the untagged platform is still there")
+		}
+	})
+
 	t.Run("Stats", func(t *testing.T) {
 		b := newBackend(t)
 		blob := []byte("some blob bytes")
