@@ -204,6 +204,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 			DedupWindow:    s.scanDedupWindow,
 		})
 		scanDispatcher.SetHub(s.events)
+		s.scanDispatcher = scanDispatcher
 		scan.ScanOnPush(s.events, policyState, scanResolver, scanDispatcher)
 		go scan.BackfillVulnerabilities(s.store)
 		v2h = scan.NewGate(policyState, scanResolver, auditor).Middleware(v2h)

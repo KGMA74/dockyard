@@ -498,7 +498,7 @@
   },
   "gc": {
     "title": "Garbage collection",
-    "description": "Supprimer un tag ne retire que la référence. C'est le garbage collection qui libère les couches que plus rien ne désigne. Il s'exécute aussi chaque nuit à 00:00 UTC.",
+    "description": "Supprimer un tag ne retire que la référence. C'est le garbage collection qui libère les couches que plus rien ne désigne. Il s'exécute aussi chaque nuit à 00:00 UTC. Le même passage de nuit supprime les rapports de scan des images disparues, et les anciens rapports remplacés par un scan plus récent.",
     "previewAction": "Aperçu",
     "runAction": "Lancer le garbage collection",
     "force": "Collecter aussi les blobs envoyés récemment",
@@ -941,13 +941,14 @@
       "scan_offline": "Base de vulnérabilités hors ligne",
       "require_signed_push": "Pushs signés obligatoires",
       "cosign_keys": "Clés publiques cosign",
-      "maintenance_schedule": "Rétention et GC chaque jour à",
+      "maintenance_schedule": "Maintenance de nuit à",
       "gc_grace_period": "Délai de grâce du GC",
       "metrics": "Métriques Prometheus (/metrics)",
       "tracing": "Traces OpenTelemetry",
       "libraries": "Librairies (Maven, npm)",
       "libraries_url": "Adresse pour les outils de build",
-      "libraries_max_upload": "Taille maximale d'un fichier"
+      "libraries_max_upload": "Taille maximale d'un fichier",
+      "scan_retention": "Anciens scans conservés"
     },
     "storageBackends": {
       "local": "Disque local",

@@ -498,7 +498,7 @@
   },
   "gc": {
     "title": "Garbage collection",
-    "description": "Deleting a tag only removes the reference. Garbage collection is what frees the layers nothing points to any more. It also runs every night at 00:00 UTC.",
+    "description": "Deleting a tag only removes the reference. Garbage collection is what frees the layers nothing points to any more. It also runs every night at 00:00 UTC. The same nightly run deletes the scan reports of images that no longer exist, and old reports a newer scan replaced.",
     "previewAction": "Preview",
     "runAction": "Run garbage collection",
     "force": "Also collect blobs uploaded recently",
@@ -941,13 +941,14 @@
       "scan_offline": "Offline vulnerability DB",
       "require_signed_push": "Require signed pushes",
       "cosign_keys": "Cosign public keys",
-      "maintenance_schedule": "Retention and GC run daily at",
+      "maintenance_schedule": "Nightly maintenance at",
       "gc_grace_period": "GC grace period",
       "metrics": "Prometheus metrics (/metrics)",
       "tracing": "OpenTelemetry tracing",
       "libraries": "Libraries (Maven, npm)",
       "libraries_url": "Address for build tools",
-      "libraries_max_upload": "Largest library file"
+      "libraries_max_upload": "Largest library file",
+      "scan_retention": "Old scans kept for"
     },
     "storageBackends": {
       "local": "Local disk",

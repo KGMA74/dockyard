@@ -81,6 +81,8 @@ func NewDispatcher(st *store.Store, cfg Config) *Dispatcher {
 		slog.Warn("scan: could not reset trivy's scratch dir", "dir", scratchDir(cfg.TrivyCacheDir), "err", err)
 	}
 
+	closeInterrupted(st)
+
 	if cfg.Offline || cfg.TrivyBin == "" {
 		if cfg.TrivyCacheDir != "" && !fileExists(filepath.Join(cfg.TrivyCacheDir, "java-db", "metadata.json")) {
 			slog.Warn("scan: no Java DB in the trivy cache and TRIVY_OFFLINE=true: images with Java dependencies cannot be scanned until one is provided (image built with --build-arg TRIVY_JAVA_DB=true)", "cache", cfg.TrivyCacheDir)

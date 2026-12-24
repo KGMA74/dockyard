@@ -37,6 +37,7 @@ data:
   SCAN_TIMEOUT: {{ (.Values.scan).timeout | default "5m" | quote }}
   SCAN_MAX_REPORT_BYTES: {{ (.Values.scan).maxReportBytes | default 20971520 | quote }}
   SCAN_DEDUP_WINDOW: {{ (.Values.scan).dedupWindow | default "1h" | quote }}
+  SCAN_RETENTION: {{ (.Values.scan).retention | default "720h" | quote }}
   TRIVY_INSECURE_REGISTRY: {{ (.Values.scan).insecureRegistry | default true | toString | quote }}
   {{- if (.Values.oidc).enabled }}
   {{- if not .Values.oidc.issuerURL }}

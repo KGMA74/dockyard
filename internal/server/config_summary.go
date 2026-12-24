@@ -99,6 +99,7 @@ func newConfigSummary(cfg *config.Config, mode mode, cosignKeys int, tracingEnab
 		{ID: "maintenance", Items: []ConfigItem{
 			{Key: "maintenance_schedule", Value: "00:00 UTC"},
 			{Key: "gc_grace_period", Value: gcGrace, Env: "GC_GRACE_PERIOD"},
+			{Key: "scan_retention", Value: cfg.ScanRetention.String(), Env: "SCAN_RETENTION"},
 		}},
 		{ID: "observability", Items: []ConfigItem{
 			{Key: "metrics", Value: cfg.MetricsEnabled, Env: "METRICS_ENABLED"},

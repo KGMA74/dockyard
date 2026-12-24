@@ -126,6 +126,9 @@ type Config struct {
 	ScanTimeout        time.Duration
 	ScanMaxReportBytes int64
 	ScanDedupWindow    time.Duration
+	// ScanRetention is how long replaced and failed scans are kept. The
+	// latest successful scan of a stored image never expires.
+	ScanRetention time.Duration
 	// TrivyInsecureRegistry: trivy pulls the image being scanned from
 	// Dockyard's own /v2 endpoint on localhost, which is plain HTTP unless
 	// TLS_MODE is set — true by default so that's the common case.
@@ -217,6 +220,7 @@ func Load() *Config {
 		ScanTimeout:           getEnvDuration("SCAN_TIMEOUT", 5*time.Minute),
 		ScanMaxReportBytes:    getEnvInt64("SCAN_MAX_REPORT_BYTES", 20<<20),
 		ScanDedupWindow:       getEnvDuration("SCAN_DEDUP_WINDOW", time.Hour),
+		ScanRetention:         getEnvDuration("SCAN_RETENTION", 30*24*time.Hour),
 		TrivyInsecureRegistry: getEnv("TRIVY_INSECURE_REGISTRY", "true") == "true",
 
 		RequireSignedPush:   getEnv("REQUIRE_SIGNED_PUSH", "false") == "true",

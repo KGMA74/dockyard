@@ -16,6 +16,7 @@ import (
 	"dockyard/internal/packages"
 	"dockyard/internal/registry"
 	"dockyard/internal/retention"
+	"dockyard/internal/scan"
 	"dockyard/internal/storage"
 	"dockyard/internal/store"
 	"dockyard/internal/tlsutil"
@@ -64,6 +65,8 @@ type Server struct {
 	scanTimeout           time.Duration
 	scanMaxReportBytes    int64
 	scanDedupWindow       time.Duration
+	scanRetention         time.Duration
+	scanDispatcher        *scan.Dispatcher // nil when scanning is off
 	trivyInsecureRegistry bool
 
 	signingPolicy *cosign.Policy
@@ -120,6 +123,7 @@ func NewServer() (*http.Server, func(context.Context) error) {
 		scanTimeout:           cfg.ScanTimeout,
 		scanMaxReportBytes:    cfg.ScanMaxReportBytes,
 		scanDedupWindow:       cfg.ScanDedupWindow,
+		scanRetention:         cfg.ScanRetention,
 		trivyInsecureRegistry: cfg.TrivyInsecureRegistry,
 
 		tracingEnabled: tracingEnabled,
@@ -199,10 +203,7 @@ func NewServer() (*http.Server, func(context.Context) error) {
 		slog.Warn("REQUIRE_SIGNED_PUSH is on but no cosign public keys are configured — all gated pushes will be rejected until COSIGN_PUBLIC_KEYS_DIR is set")
 	}
 
-	// Daily maintenance (retention then GC) needs both the backend and the
-	// policy store, hence scheduled after both exist.
 	if srv.backend != nil {
-		scheduleMaintenance(srv.backend, retention.New(st, srv.backend), srv.events, srv.gcGracePeriod)
 		go srv.sampleStatsLoop()
 	}
 
@@ -262,9 +263,13 @@ func NewServer() (*http.Server, func(context.Context) error) {
 		slog.Info("tls enabled", "mode", cfg.TLSMode)
 	}
 
+	handler := srv.RegisterRoutes()
+	// Last: the nightly run uses the scan dispatcher the routes set up.
+	srv.scheduleMaintenance(retention.New(st, srv.backend))
+
 	return &http.Server{
 		Addr:              fmt.Sprintf(":%d", srv.port),
-		Handler:           srv.RegisterRoutes(),
+		Handler:           handler,
 		IdleTimeout:       10 * time.Minute,
 		ReadHeaderTimeout: 30 * time.Second,
 		TLSConfig:         tlsConfig,

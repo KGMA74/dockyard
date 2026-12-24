@@ -149,6 +149,9 @@ scan:
   timeout: "5m"
   maxReportBytes: 20971520
   dedupWindow: "1h"
+  # How long replaced and failed scans are kept (cleaned every night with the
+  # garbage collection). The latest scan of a stored image never expires.
+  retention: "720h"
   # trivy pulls the scanned image from Dockyard's own /v2 endpoint on
   # localhost, which is plain HTTP unless tls.mode below is set.
   insecureRegistry: true
