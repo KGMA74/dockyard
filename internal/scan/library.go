@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,37 +35,58 @@ type LibraryManifest func(repo, version string) ([]byte, error)
 // Gradle and Maven send them one by one.
 const libraryScanDelay = 30 * time.Second
 
-func (d *Dispatcher) scanLibrary(ctx context.Context, repo, version string) ([]byte, error) {
+// directOnly is the note of a Maven scan that could not follow the
+// dependencies of the dependencies.
+const directOnly = "direct dependencies only: Maven Central did not answer or limited the requests"
+
+// scanLibrary returns trivy's report, and what it does not cover, if anything.
+func (d *Dispatcher) scanLibrary(ctx context.Context, repo, version string) (report []byte, note string, err error) {
 	if d.cfg.LibraryManifest == nil {
-		return nil, errors.New("scan: libraries are not enabled")
+		return nil, "", errors.New("scan: libraries are not enabled")
 	}
 	doc, err := d.cfg.LibraryManifest(repo, version)
 	if err != nil {
-		return nil, fmt.Errorf("scan: read the library's dependencies: %w", err)
+		return nil, "", fmt.Errorf("scan: read the library's dependencies: %w", err)
 	}
-	file := "pom.xml"
+	file, offline := "pom.xml", d.cfg.Offline
 	if format, _, _ := reference.PackageFromRepo(repo); format == reference.FormatNpm {
-		file = "package-lock.json"
+		file, offline = "package-lock.json", true // nothing to look up
 		if doc, err = npmLock(doc); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	scratch := scratchDir(d.cfg.TrivyCacheDir)
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	dir, err := os.MkdirTemp(scratch, "library-*")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	if err := os.WriteFile(filepath.Join(dir, file), doc, 0o600); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	args := buildLibraryArgs(d.cfg.TrivyServerURL, d.cfg.TrivyCacheDir, dir, d.cfg.Offline, d.cfg.Timeout)
-	cmd := exec.CommandContext(ctx, d.cfg.TrivyBin, args...) //nolint:gosec // operator-controlled binary and settings, our own directory
-	cmd.Env = trivyEnv(d.cfg.TrivyCacheDir)
-	return runTrivyWithCmd(cmd, d.cfg.MaxReportBytes, "")
+	run := func(offline bool, timeout time.Duration) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		args := buildLibraryArgs(d.cfg.TrivyServerURL, d.cfg.TrivyCacheDir, dir, offline, timeout)
+		cmd := exec.CommandContext(ctx, d.cfg.TrivyBin, args...) //nolint:gosec // operator-controlled binary and settings, our own directory
+		cmd.Env = trivyEnv(d.cfg.TrivyCacheDir)
+		return runTrivyWithCmd(cmd, d.cfg.MaxReportBytes, "")
+	}
+	if offline {
+		report, err = run(true, d.cfg.Timeout)
+		return report, "", err
+	}
+	// Half the time: enough must be left for the fallback.
+	report, err = run(false, d.cfg.Timeout/2)
+	if err == nil {
+		return report, "", nil
+	}
+	slog.Warn("scan: could not resolve transitive dependencies, checking the direct ones", "repo", repo, "version", version, "err", err)
+	report, err = run(true, d.cfg.Timeout/2)
+	return report, directOnly, err
 }
 
 func buildLibraryArgs(server, cacheDir, dir string, offline bool, timeout time.Duration) []string {

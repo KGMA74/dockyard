@@ -200,12 +200,19 @@ export default function LibraryPage({ repo }: { repo: string }) {
                     onSelect={() => setPicked(version.version)}
                     scan={
                       scans.data && (
+                        <span className="inline-flex items-center gap-1">
                         <TagScanCell
                           repo={repo}
                           // A library is scanned by version: its digest changes as files arrive.
                           tag={{ tag: version.version, digest: version.version, scan: scanOf(version.version) }}
                           canScan
                         />
+                        {scanOf(version.version)?.status === 'succeeded' && scanOf(version.version)?.error && (
+                          <span title={t('library.partialScanBody')}>
+                            <StatusBadge tone="warning">{t('library.partialScan')}</StatusBadge>
+                          </span>
+                        )}
+                        </span>
                       )
                     }
                     onDelete={session.isAdmin ? () => setToDelete(version) : undefined}

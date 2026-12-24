@@ -1110,7 +1110,9 @@
     "notFoundBody": "{{name}} does not exist, or your account cannot see it.",
     "back": "All libraries",
     "scanBody_maven": "Scanning checks the dependencies declared in the POM, and those they bring along.",
-    "scanBody_npm": "Scanning checks the lowest version each declared dependency accepts."
+    "scanBody_npm": "Scanning checks the lowest version each declared dependency accepts.",
+    "partialScan": "Partial",
+    "partialScanBody": "Maven Central did not answer or limited the requests: only the direct dependencies were checked."
   },
   "guide": {
     "title": "Publish and install",

@@ -247,7 +247,7 @@ Gradle plugins come from their own portal, which is not cached. `npm audit` is n
 
 With `SCAN_ENABLED=true`, an administrator can scan a version from the library's page, and *Security → scan on push* covers new versions. The results join those of the images on the *Vulnerabilities* page.
 
-- **Maven, Gradle**: the dependencies declared in the POM and those they bring along. Trivy reads their POMs on Maven Central; with `TRIVY_OFFLINE=true` only the declared ones are checked.
+- **Maven, Gradle**: the dependencies declared in the POM and those they bring along. Trivy reads their POMs on Maven Central; with `TRIVY_OFFLINE=true` only the declared ones are checked. The same happens, and the scan is marked *Partial*, when Maven Central limits the requests.
 - **npm**: the lowest version each range of `package.json` accepts. `^4.17.0` is reported if 4.17.0 is vulnerable, because the package lets its users keep it: raise the range.
 
 The library's own code is not analysed, and a vulnerable library is never blocked. The rule that blocks pulls applies to images.

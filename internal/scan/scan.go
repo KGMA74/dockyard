@@ -73,6 +73,14 @@ func NewDispatcher(st *store.Store, cfg Config) *Dispatcher {
 	if cfg.DedupWindow <= 0 {
 		cfg.DedupWindow = time.Hour
 	}
+	// Trivy resolves its temporary files against another directory than ours:
+	// with a relative one, such as the default ./data/registry gives, its
+	// databases never got refreshed.
+	if cfg.TrivyCacheDir != "" {
+		if abs, err := filepath.Abs(cfg.TrivyCacheDir); err == nil {
+			cfg.TrivyCacheDir = abs
+		}
+	}
 	d := &Dispatcher{
 		store:    st,
 		cfg:      cfg,
@@ -243,9 +251,10 @@ func (d *Dispatcher) execute(sc *store.ScanResult) error {
 	defer cancel()
 
 	var report []byte
+	var note string
 	var err error
 	if reference.IsPackageRepo(sc.Name) {
-		report, err = d.scanLibrary(ctx, sc.Name, sc.Reference)
+		report, note, err = d.scanLibrary(ctx, sc.Name, sc.Reference)
 	} else {
 		report, err = d.scanImage(ctx, sc)
 	}
@@ -272,6 +281,11 @@ func (d *Dispatcher) execute(sc *store.ScanResult) error {
 	reportGz, err := gzipCompress(report)
 	if err != nil {
 		return fmt.Errorf("scan: compress report: %w", err)
+	}
+	if note != "" {
+		if err := d.store.SetScanNote(sc.ID, note); err != nil {
+			return err
+		}
 	}
 	return d.store.MarkScanSucceeded(sc.ID, counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown, reportGz, version)
 }

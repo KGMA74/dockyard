@@ -247,7 +247,7 @@ Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. 
 
 Avec `SCAN_ENABLED=true`, un administrateur peut scanner une version depuis la page de la librairie, et le *scan au push* de la page *Sécurité* couvre les nouvelles versions. Les résultats rejoignent ceux des images sur la page *Vulnérabilités*.
 
-- **Maven, Gradle** : les dépendances déclarées dans le POM et celles qu'elles entraînent. Trivy lit leurs POM sur Maven Central ; avec `TRIVY_OFFLINE=true`, seules celles qui sont déclarées sont vérifiées.
+- **Maven, Gradle** : les dépendances déclarées dans le POM et celles qu'elles entraînent. Trivy lit leurs POM sur Maven Central ; avec `TRIVY_OFFLINE=true`, seules celles qui sont déclarées sont vérifiées. C'est aussi le cas, et le scan est marqué *Partiel*, quand Maven Central limite les requêtes.
 - **npm** : la version la plus basse que chaque plage de `package.json` accepte. `^4.17.0` est signalé si 4.17.0 est vulnérable, car le paquet permet de la garder : relevez la plage.
 
 Le code de la librairie elle-même n'est pas analysé, et une librairie vulnérable n'est jamais bloquée. La règle qui bloque les pulls vaut pour les images.

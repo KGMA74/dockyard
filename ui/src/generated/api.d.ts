@@ -3904,6 +3904,7 @@ export interface components {
             medium_count?: number;
             low_count?: number;
             unknown_count?: number;
+            /** @description Why it failed; on a success, what it could not cover */
             error?: string;
             /** Format: date-time */
             started_at?: string | null;

@@ -3,6 +3,7 @@ package scan
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -61,6 +62,35 @@ func TestDispatcherScansALibraryFromItsManifest(t *testing.T) {
 	}
 	if got := <-asked; got != "pkg/maven/bf/kgmadev/auth@1.0.0" {
 		t.Errorf("manifest asked for %q", got)
+	}
+}
+
+func TestLibraryScanFallsBackToDirectDependencies(t *testing.T) {
+	st := openTestStore(t)
+	t.Setenv("HELPER_MODE", "maven-central-down")
+	t.Setenv("HELPER_REPORT", `{"Results":[{"Vulnerabilities":[{"VulnerabilityID":"CVE-2021-44228","Severity":"CRITICAL"}]}]}`)
+	d := newTestDispatcher(t, st, func(c *Config) {
+		c.TrivyCacheDir = t.TempDir()
+		c.LibraryManifest = func(string, string) ([]byte, error) { return []byte("<project/>"), nil }
+	})
+	d.mu.Lock()
+	d.cfg.Offline = false // after the start: no database download
+	d.cfg.Timeout = 20 * time.Second
+	d.mu.Unlock()
+	res, err := d.Enqueue("pkg/maven/bf/kgmadev/auth", "1.0.0", "sha256:bbb", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := waitForStatus(t, st, res.Scan.ID, "succeeded"); got.CriticalCount != 1 || got.Error != directOnly {
+		t.Errorf("scan = %+v", got)
+	}
+}
+
+func TestCacheDirIsAbsolute(t *testing.T) {
+	t.Chdir(t.TempDir())
+	d := newTestDispatcher(t, openTestStore(t), func(c *Config) { c.TrivyCacheDir = "data/trivy" })
+	if !filepath.IsAbs(d.cfg.TrivyCacheDir) {
+		t.Errorf("cache dir = %q", d.cfg.TrivyCacheDir)
 	}
 }
 

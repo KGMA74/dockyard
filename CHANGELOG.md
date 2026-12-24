@@ -38,4 +38,5 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 ### Fixed
 
 - Deleting the repository `team` also deleted `team/app`.
+- Trivy's databases were never refreshed when `REGISTRY_STORAGE_PATH` was left at its default.
 - Deleting a multi-arch image deleted platforms that had a tag of their own.

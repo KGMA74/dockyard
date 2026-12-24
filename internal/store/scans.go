@@ -74,6 +74,13 @@ func (s *Store) MarkScanSucceeded(id int64, critical, high, medium, low, unknown
 	return err
 }
 
+// SetScanNote says what a scan that worked could not cover. It shares the
+// error column: a scan has one or the other.
+func (s *Store) SetScanNote(id int64, note string) error {
+	_, err := s.db.Exec(`UPDATE scans SET error = ? WHERE id = ?`, note, id)
+	return err
+}
+
 func (s *Store) MarkScanFailed(id int64, errMsg string) error {
 	const maxErrLen = 4096
 	if len(errMsg) > maxErrLen {

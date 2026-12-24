@@ -109,6 +109,12 @@ func runHelperProcess() {
 		fmt.Println("Version: 0.56.2-test")
 	case "report":
 		fmt.Print(os.Getenv("HELPER_REPORT"))
+	case "maven-central-down":
+		if !slices.Contains(os.Args, "--offline-scan") {
+			fmt.Fprintln(os.Stderr, "FATAL\tremote Maven repositories returned 429 Too Many Requests")
+			os.Exit(1)
+		}
+		fmt.Print(os.Getenv("HELPER_REPORT"))
 	case "java":
 		// A Java image: the jar analyzer needs the Java DB. Trivy's own error
 		// when it is missing and may not be downloaded; were the skip flag

@@ -1110,7 +1110,9 @@
     "notFoundBody": "{{name}} n'existe pas, ou votre compte ne peut pas la voir.",
     "back": "Toutes les librairies",
     "scanBody_maven": "Le scan vérifie les dépendances déclarées dans le POM, et celles qu'elles entraînent.",
-    "scanBody_npm": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte."
+    "scanBody_npm": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte.",
+    "partialScan": "Partiel",
+    "partialScanBody": "Maven Central n'a pas répondu ou a limité les requêtes : seules les dépendances directes ont été vérifiées."
   },
   "guide": {
     "title": "Publier et installer",

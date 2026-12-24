@@ -2178,7 +2178,7 @@ components:
         medium_count: { type: integer }
         low_count: { type: integer }
         unknown_count: { type: integer }
-        error: { type: string }
+        error: { type: string, description: "Why it failed; on a success, what it could not cover" }
         started_at: { type: string, format: date-time, nullable: true }
         finished_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
