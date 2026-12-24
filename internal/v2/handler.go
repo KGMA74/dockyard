@@ -73,7 +73,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Repository names, tags, digests and upload ids all end up in storage
 	// paths: refuse malformed ones before any handler sees them.
 	if err := route.Validate(); err != nil {
-		registryError(rec, http.StatusBadRequest, reference.V2ErrorCode(err), err.Error())
+		status, code := reference.V2Error(r.Method, err)
+		registryError(rec, status, code, err.Error())
 		logV2(r, rec.status, start)
 		return
 	}

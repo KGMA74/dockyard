@@ -132,7 +132,8 @@ func (m *Manager) V2Middleware(anonymousPull bool) func(http.Handler) http.Handl
 			// "team-a/../team-b/app" satisfies the pattern "team-a/*" yet
 			// resolves to someone else's repository.
 			if err := route.Validate(); err != nil {
-				writeV2Error(w, http.StatusBadRequest, reference.V2ErrorCode(err), err.Error())
+				status, code := reference.V2Error(r.Method, err)
+				writeV2Error(w, status, code, err.Error())
 				return
 			}
 			action, repo := v2Scope(r)

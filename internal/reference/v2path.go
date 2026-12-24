@@ -1,6 +1,10 @@
 package reference
 
-import "regexp"
+import (
+	"errors"
+	"net/http"
+	"regexp"
+)
 
 // V2Route identifies which Registry V2 endpoint a path addresses.
 type V2Route int
@@ -92,6 +96,16 @@ func (p V2Path) Validate() error {
 		return CheckUploadID(p.Ref)
 	}
 	return nil
+}
+
+// V2Error gives the HTTP status and Registry V2 code for a validation error.
+// Reading a tag no push could have created is a plain "not found": that is
+// what the specification, and its conformance suite, expect.
+func V2Error(method string, err error) (int, string) {
+	if errors.Is(err, ErrInvalidTag) && (method == http.MethodGet || method == http.MethodHead) {
+		return http.StatusNotFound, "MANIFEST_UNKNOWN"
+	}
+	return http.StatusBadRequest, V2ErrorCode(err)
 }
 
 // V2ErrorCode maps a validation error to its Registry V2 error code.

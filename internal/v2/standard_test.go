@@ -124,6 +124,10 @@ func TestListingsArePaginated(t *testing.T) {
 	}
 	resp, _ := request(t, "GET", srv.URL+"/v2/app/tags/list?n=x", nil, nil)
 	want(t, "bad n", resp, http.StatusBadRequest)
+	resp, _ = request(t, "GET", srv.URL+"/v2/app/manifests/.impossible", nil, nil)
+	want(t, "read an impossible tag", resp, http.StatusNotFound)
+	resp, _ = request(t, "PUT", srv.URL+"/v2/app/manifests/.impossible", []byte("{}"), nil)
+	want(t, "push an impossible tag", resp, http.StatusBadRequest)
 	resp, _ = request(t, "GET", srv.URL+"/v2/nothing/tags/list", nil, nil)
 	want(t, "unknown repository", resp, http.StatusNotFound)
 }

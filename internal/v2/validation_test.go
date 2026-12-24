@@ -40,7 +40,7 @@ func TestMalformedReferencesAreRejected(t *testing.T) {
 		{http.MethodGet, "/v2/team-a/../team-b/tags/list", "NAME_INVALID"},
 		{http.MethodPut, "/v2/a//b/manifests/latest", "NAME_INVALID"},
 		{http.MethodGet, `/v2/a%5Cb/manifests/latest`, "NAME_INVALID"},
-		{http.MethodGet, "/v2/app/manifests/..", "TAG_INVALID"},
+		{http.MethodPut, "/v2/app/manifests/..", "TAG_INVALID"},
 		{http.MethodGet, "/v2/app/manifests/sha256:abc", "DIGEST_INVALID"},
 		// Used to panic (index out of range in blobPath) and surface as a 500.
 		{http.MethodGet, "/v2/app/blobs/sha256:a", "DIGEST_INVALID"},
