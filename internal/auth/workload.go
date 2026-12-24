@@ -170,27 +170,7 @@ func claimMatches(raw json.RawMessage, pattern string) bool {
 			return false
 		}
 	}
-	return globMatch(pattern, text)
-}
-
-func globMatch(pattern, text string) bool {
-	parts := strings.Split(pattern, "*")
-	if len(parts) == 1 {
-		return pattern == text
-	}
-	if !strings.HasPrefix(text, parts[0]) {
-		return false
-	}
-	text = text[len(parts[0]):]
-	last := parts[len(parts)-1]
-	for _, part := range parts[1 : len(parts)-1] {
-		at := strings.Index(text, part)
-		if at < 0 {
-			return false
-		}
-		text = text[at+len(part):]
-	}
-	return strings.HasSuffix(text, last)
+	return wildcardMatch(pattern, text)
 }
 
 // authenticateWorkload logs why a token was refused: the client only sees

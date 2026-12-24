@@ -31,8 +31,13 @@ jobs:
           helm template t helm/dockyard --set libraries.enabled=true \
             --set libraries.publicURL=https://registry.example.com > libraries.yaml
           grep -q 'PACKAGES_PUBLIC_URL: "https://registry.example.com"' libraries.yaml
+          helm template t helm/dockyard --set backup.enabled=true --set backup.s3.endpoint=s3.example.com \
+            --set backup.s3.accessKey=k --set backup.s3.secretKey=s > backup.yaml
+          grep -q 'BACKUP_S3_ENDPOINT: "s3.example.com"' backup.yaml
+          grep -q 'BACKUP_S3_SECRET_KEY: "s"' backup.yaml
       - name: Refuse unsupported configurations
         run: |
+          ! helm template t helm/dockyard --set backup.enabled=true 2>/dev/null
           ! helm template t helm/dockyard --set libraries.enabled=true 2>/dev/null
           ! helm template t helm/dockyard --set libraries.enabled=true --set registry.mode=proxy 2>/dev/null
           # Never root, apart from the one-off conversion of old volumes.

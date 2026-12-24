@@ -11,6 +11,7 @@ import (
 	"dockyard/internal/admin"
 	"dockyard/internal/audit"
 	"dockyard/internal/auth"
+	"dockyard/internal/backup"
 	"dockyard/internal/cosign"
 	"dockyard/internal/export"
 	"dockyard/internal/metrics"
@@ -21,6 +22,7 @@ import (
 	"dockyard/internal/retention"
 	"dockyard/internal/scan"
 	"dockyard/internal/store"
+	"dockyard/internal/tagrule"
 	uiassets "dockyard/internal/ui"
 	"dockyard/internal/v2"
 	"dockyard/internal/version"
@@ -151,6 +153,12 @@ func (s *Server) RegisterRoutes() http.Handler {
 		h := v2.New(s.backend, s.events, s.signingPolicy, s.store)
 		h.OnPull(store.NewPullTracker(s.store).Record)
 		v2h = h
+	}
+	// Immutable tags. In proxy mode the upstream decides what a tag may do.
+	var tagRules *tagrule.Rules
+	if s.backend != nil {
+		tagRules = tagrule.New(s.store, s.backend)
+		v2h.(interface{ SetTagRules(*tagrule.Rules) }).SetTagRules(tagRules)
 	}
 	if s.metricsEnabled {
 		if mirror != nil {
@@ -362,9 +370,17 @@ func (s *Server) RegisterRoutes() http.Handler {
 		// Repository export/import (OCI image-layout tarballs).
 		eh := export.NewHandler(s.backend)
 		eh.SetHub(s.events)
+		eh.SetTagRules(tagRules)
+		api.GET("/tag-rules", tagRules.List, auth.RequireAdmin)
+		api.POST("/tag-rules", tagRules.Create, auth.RequireAdmin)
+		api.DELETE("/tag-rules/:id", tagRules.Delete, auth.RequireAdmin)
 		api.GET("/repositories/export", eh.Export, auth.RequireAdmin)
 		api.POST("/repositories/import", eh.Import, auth.RequireAdmin, imagesOnly)
 	}
+
+	backups := backup.NewHandler(s.backups)
+	api.GET("/backups", backups.List, auth.RequireAdmin)
+	api.POST("/backups", backups.Run, auth.RequireAdmin)
 
 	// Libraries: the list answers in every configuration (it tells the
 	// console whether the feature is on).

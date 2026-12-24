@@ -1375,6 +1375,92 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/admin/tag-rules:
+    get:
+      tags: [signing]
+      summary: List immutable-tag rules (admin only)
+      responses:
+        "200":
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rules:
+                    type: array
+                    items: { $ref: "#/components/schemas/TagRule" }
+                  count: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [signing]
+      summary: Make the tags matching a pattern immutable (admin only)
+      description: >
+        A push that would move a matching tag to another image is answered with 409. Pushing the
+        same image again passes. Signatures and other artifact tags are not concerned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repo_pattern, tag_pattern]
+              properties:
+                repo_pattern: { type: string, description: "Repository name, * as wildcard" }
+                tag_pattern: { type: string, description: "Tag, * as wildcard, e.g. v*" }
+      responses:
+        "201":
+          description: The rule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/tag-rules/{id}:
+    delete:
+      tags: [signing]
+      summary: Delete an immutable-tag rule (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/admin/backups:
+    get:
+      tags: [storage]
+      summary: List database backups, newest first (admin only)
+      responses:
+        "200":
+          description: Backups, and whether the last run failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  location: { type: string, description: "endpoint/bucket/prefix" }
+                  keep: { type: integer }
+                  last_error: { type: string }
+                  backups:
+                    type: array
+                    items: { $ref: "#/components/schemas/Backup" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [storage]
+      summary: Back the database up now (admin only)
+      responses:
+        "201":
+          description: The new backup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { description: The bucket refused the backup }
+
   /api/admin/quotas:
     get:
       tags: [quota]
@@ -2014,6 +2100,23 @@ components:
           items: { type: string, enum: [push, delete, retention, gc, scan, import, quota_warning] }
         format: { type: string, enum: [generic, slack, discord] }
         enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    TagRule:
+      type: object
+      required: [id, repo_pattern, tag_pattern, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        repo_pattern: { type: string }
+        tag_pattern: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Backup:
+      type: object
+      required: [name, size_bytes, created_at]
+      properties:
+        name: { type: string }
+        size_bytes: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
 
     SigningPolicy:

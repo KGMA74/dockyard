@@ -114,6 +114,9 @@ curl -fsSL -H "Authorization: Bearer $TOKEN" -OJ \
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` / `POST` | `/api/admin/tag-rules` | List / create immutable-tag rules `{repo_pattern, tag_pattern}` (admin) |
+| `DELETE` | `/api/admin/tag-rules/:id` | Delete an immutable-tag rule (admin) |
+| `GET` / `POST` | `/api/admin/backups` | List database backups / back up now (admin) |
 | `GET` | `/api/admin/signing` | Cosign enforcement status and loaded public keys (admin) |
 | `GET` / `POST` | `/api/admin/signing/policies` | List / create signed-push policies `{repo_pattern, required}` (admin) |
 | `DELETE` | `/api/admin/signing/policies/:id` | Delete a signing policy (admin) |

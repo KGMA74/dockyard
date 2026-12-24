@@ -143,22 +143,50 @@ With `self-signed`, Docker hosts must trust `<data directory>/tls/cert.pem` or l
 
 Push by digest, run `cosign sign`, then push the tag. Exceptions per repository are set in the console, under *Security*. Keyless (Fulcio, Rekor) verification is not supported, and libraries are not concerned.
 
+## Immutable tags
+
+In the console, under *Security → Immutable tags*, protect the tags that must never change, such as `v*` in every repository. A push that would move one is refused with `409`; pushing the same image again passes, so a failed job can be retried. An administrator can still delete a protected tag, and so can a retention rule. In mirror mode, tags copied from the upstream follow the upstream.
+
 ## Nightly maintenance
 
 Every day at 00:00 UTC, in this order:
 
-1. retention rules delete old tags (images only);
-2. garbage collection deletes the files nothing references;
-3. uploads abandoned for 24 hours are removed;
-4. scans of deleted images go, then replaced and failed scans older than `SCAN_RETENTION`;
-5. webhook and replication deliveries finished for 30 days go;
-6. Trivy's cache of analysed layers is dropped if it exceeds 512 MB.
+1. the database is backed up, if [backups](#backups) are on;
+2. retention rules delete old tags (images only);
+3. garbage collection deletes the files nothing references;
+4. uploads abandoned for 24 hours are removed;
+5. scans of deleted images go, then replaced and failed scans older than `SCAN_RETENTION`;
+6. webhook and replication deliveries finished for 30 days go;
+7. Trivy's cache of analysed layers is dropped if it exceeds 512 MB.
 
 | Variable | Default | |
 |---|---|---|
 | `GC_GRACE_PERIOD` | `1h` | Files written more recently are left alone: they may belong to a push in progress |
 
 The audit log is never cleaned.
+
+## Backups
+
+Accounts, robots, policies, scans and the audit log live in one SQLite file on the volume. With backups on, a checked and compressed copy goes to an S3 bucket every night. **Images and libraries are not in it**: with local storage, copy the volume; with S3 storage, use your provider's versioning or replication.
+
+| Variable | Default | |
+|---|---|---|
+| `BACKUP_ENABLED` | `false` | Turns backups on |
+| `BACKUP_KEEP` | `30` | Newest backups kept |
+| `BACKUP_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_SECURE`, `_ACCESS_KEY`, `_SECRET_KEY` | the `S3_*` values | Where they go. A bucket on another server survives the loss of this one |
+| `BACKUP_S3_PREFIX` | `backups` | Folder in the bucket |
+| `BACKUP_RESTORE_ON_EMPTY` | `false` | When the volume holds no database, start from the latest backup |
+
+The bucket must exist. Backups contain password hashes and webhook secrets: keep it private. Restoring also takes the same `JWT_SECRET`, or the SSO client secret must be entered again.
+
+To restore by hand, stop the server, then:
+
+```bash
+docker run --rm -v dockyard-data:/data --env-file .env ghcr.io/kgma74/dockyard:latest \
+  restore-backup            # the latest, or: restore-backup dockyard-20261224T000000Z.db.gz
+```
+
+The replaced database stays next to the new one, as `dockyard.db.before-restore-…`. If libraries were published since the backup, run `dockyard-cli libraries reindex` afterwards.
 
 ## Proxy and mirror modes
 

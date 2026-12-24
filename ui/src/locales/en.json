@@ -457,7 +457,10 @@
       "testSso": "Tested an identity provider",
       "publish-library": "Published a library",
       "deleteLibrary": "Deleted a library version",
-      "reindexLibraries": "Rebuilt the library index"
+      "reindexLibraries": "Rebuilt the library index",
+      "createTagRule": "Protected tags",
+      "deleteTagRule": "Removed a tag protection",
+      "runBackup": "Started a backup"
     },
     "results": {
       "ok": "OK",
@@ -963,6 +966,7 @@
       "scan_offline": "Offline vulnerability DB",
       "require_signed_push": "Require signed pushes",
       "cosign_keys": "Cosign public keys",
+      "backups": "Nightly database backup",
       "maintenance_schedule": "Nightly maintenance at",
       "gc_grace_period": "GC grace period",
       "metrics": "Prometheus metrics (/metrics)",
@@ -1132,5 +1136,33 @@
       "secrets": "Store a robot's username and secret as repository secrets, under these names.",
       "workflow": "Add the workflow."
     }
+  },
+  "tagRules": {
+    "title": "Immutable tags",
+    "description": "Once pushed, a protected tag always names the same image. Pushing the same image again passes, pushing another is refused.",
+    "new": "Protect tags",
+    "newIntro": "The protection covers the tags already there and the next ones.",
+    "create": "Protect these tags",
+    "tags": "Tags",
+    "tagsHint": "* as wildcard. v* protects v1.2.0 and leaves latest free.",
+    "emptyTitle": "Every tag can be moved",
+    "emptyBody": "Protect your versions: deploying v1.2.0 will always give the same image.",
+    "delete": "Remove the protection",
+    "deleteBody": "The tags {{pattern}} can again be replaced by another image."
+  },
+  "backups": {
+    "title": "Backups",
+    "description": "A copy of the database (accounts, rules, scans, audit log) sent to S3 every night. Images and libraries are not part of it.",
+    "run": "Back up now",
+    "done": "Backup sent",
+    "failed": "The backup failed",
+    "offTitle": "No automatic backup",
+    "offBody": "If the volume is lost, so are the accounts and rules. Set BACKUP_ENABLED=true and an S3 bucket on the server.",
+    "statusOk": "Up to date",
+    "statusLate": "Late",
+    "statusNone": "No backup yet",
+    "statusFailed": "Last backup failed",
+    "kept_one": "{{count}} backup, the latest {{keep}} are kept.",
+    "kept_other": "{{count}} backups, the latest {{keep}} are kept."
   }
 }

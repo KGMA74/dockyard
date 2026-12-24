@@ -11,6 +11,7 @@ import (
 
 	"dockyard/config"
 	"dockyard/internal/auth"
+	"dockyard/internal/backup"
 	"dockyard/internal/cosign"
 	"dockyard/internal/events"
 	"dockyard/internal/packages"
@@ -32,6 +33,8 @@ const (
 )
 
 type Server struct {
+	backups *backup.Service // nil = BACKUP_ENABLED is off
+
 	port            int
 	mode            mode
 	backend         storage.Backend
@@ -178,12 +181,27 @@ func NewServer() (*http.Server, func(context.Context) error) {
 
 	// The SQLite store lives alongside registry data in both modes: proxy mode
 	// also needs users/sessions/audit even though blobs stay upstream.
-	st, err := store.Open(filepath.Join(cfg.StoragePath, "dockyard.db"))
+	if cfg.BackupEnabled && cfg.BackupRestoreOnEmpty {
+		if err := restoreIfEmpty(cfg); err != nil {
+			slog.Error("backup: could not restore, not starting with an empty database", "err", err)
+			os.Exit(1)
+		}
+	}
+	st, err := store.Open(databasePath(cfg))
 	if err != nil {
 		slog.Error("store init failed", "err", err)
 		os.Exit(1)
 	}
 	srv.store = st
+
+	if cfg.BackupEnabled {
+		backups, err := backup.New(BackupConfig(cfg), st, cfg.StoragePath)
+		if err != nil {
+			slog.Error("backups (BACKUP_ENABLED)", "err", err)
+			os.Exit(1)
+		}
+		srv.backups = backups
+	}
 
 	if cfg.PackagesEnabled {
 		if err := srv.enablePackages(cfg); err != nil {

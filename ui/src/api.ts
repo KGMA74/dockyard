@@ -663,6 +663,47 @@ export async function deleteUser(username: string): Promise<void> {
 
 export type RobotRole = 'pusher' | 'reader'
 
+export interface TagRule {
+  id: number
+  repo_pattern: string
+  tag_pattern: string
+  created_at: string
+}
+
+export async function listTagRules(): Promise<{ rules: TagRule[] }> {
+  return req('/tag-rules')
+}
+
+export async function createTagRule(repoPattern: string, tagPattern: string): Promise<TagRule> {
+  return req('/tag-rules', { method: 'POST', body: JSON.stringify({ repo_pattern: repoPattern, tag_pattern: tagPattern }) })
+}
+
+export async function deleteTagRule(id: number): Promise<void> {
+  return req(`/tag-rules/${id}`, { method: 'DELETE' })
+}
+
+export interface Backup {
+  name: string
+  size_bytes: number
+  created_at: string
+}
+
+export interface BackupStatus {
+  enabled: boolean
+  location: string
+  keep: number
+  last_error: string
+  backups: Backup[]
+}
+
+export async function getBackups(): Promise<BackupStatus> {
+  return req('/backups')
+}
+
+export async function runBackup(): Promise<Backup> {
+  return req('/backups', { method: 'POST' })
+}
+
 /** A registry-only credential for CI pipelines and clusters. */
 export interface RobotInfo {
   id: number

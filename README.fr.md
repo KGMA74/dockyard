@@ -24,8 +24,8 @@ Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur 
 | **Images Docker** | L'API de registre OCI, vérifiée par sa suite de conformité officielle : `docker push` et `pull` qui reprennent après une coupure, multi-arch, comparaison de tags, contenu des couches, export et import |
 | **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images. [Guide](./LIBRARIES.fr.md) |
 | **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push. Le conteneur ne tourne jamais en root, et [les releases sont signées](./SECURITY.md) |
-| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
-| **Entretien** | Règles de rétention, garbage collection, quotas et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
+| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots pour la CI et les agents, avec un secret qui expire ou sans secret (jetons GitHub Actions et Thil Gate), SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
+| **Entretien** | Règles de rétention, garbage collection, quotas, tags non modifiables, sauvegarde de la base sur S3 et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
 | **Intégrations** | Webhooks (Slack, Discord, JSON signé), réplication vers d'autres registres, métriques Prometheus, traces OpenTelemetry |
 | **Console** | En direct, en français et en anglais, claire ou sombre, avec des commandes et des fichiers à copier qui contiennent déjà l'adresse de votre registre |
 

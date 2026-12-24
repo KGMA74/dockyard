@@ -17,7 +17,7 @@ import (
 // large layer keeps appending, which keeps its session fresh.
 const staleUploadAge = 24 * time.Hour
 
-// scheduleMaintenance runs, every day at midnight UTC: retention, garbage
+// scheduleMaintenance runs, every day at midnight UTC: the backup, retention, garbage
 // collection, the stale-upload purge, then the cleanup of scans and
 // deliveries. In that order: the blobs retention orphans are candidates for
 // the collection (subject to its grace period), and the scans of the images
@@ -30,6 +30,7 @@ func (s *Server) scheduleMaintenance(retention interface{ Run() }) {
 	go func() {
 		for {
 			time.Sleep(timeUntilMidnightUTC())
+			s.runBackup() // first: what follows deletes things
 			if collectable {
 				retention.Run()
 				runGC(s.backend, s.events, s.gcGracePeriod)

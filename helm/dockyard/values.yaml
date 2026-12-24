@@ -263,6 +263,22 @@ persistence:
 resources: {}
 
 podAnnotations: {}
+# Nightly copy of the database (accounts, policies, scans, audit log) to S3.
+# Empty fields take the values of registry.s3.
+backup:
+  enabled: false
+  keep: 30
+  prefix: backups
+  # Start from the latest backup when the volume holds no database.
+  restoreOnEmpty: false
+  s3:
+    endpoint: ""
+    bucket: ""
+    region: ""
+    secure: ""
+    accessKey: ""
+    secretKey: ""
+
 # Dockyard never needs root. These defaults satisfy the "restricted" Pod
 # Security Standard, except for the volumePermissions init container below.
 podSecurityContext:

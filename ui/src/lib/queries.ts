@@ -17,6 +17,7 @@ import {
   getServerConfig,
   getSetup,
   getVulnerabilityOverview,
+  getBackups,
   getSigningStatus,
   getStorageStats,
   getTags,
@@ -27,6 +28,7 @@ import {
   listScans,
   listSessions,
   listSigningPolicies,
+  listTagRules,
   listRobots,
   listUsers,
   listWebhooks,
@@ -61,6 +63,8 @@ export const keys = {
   replication: ['replication'] as const,
   signingStatus: ['signing-status'] as const,
   signingPolicies: ['signing-policies'] as const,
+  tagRules: ['tag-rules'] as const,
+  backups: ['backups'] as const,
   vulnerabilityPolicy: ['vulnerability-policy'] as const,
   ssoSettings: ['sso-settings'] as const,
 }
@@ -152,6 +156,8 @@ export const useWebhooks = () =>
   useQuery({ queryKey: keys.webhooks, queryFn: listWebhooks, select: data => data.webhooks })
 export const useReplicationTargets = () =>
   useQuery({ queryKey: keys.replication, queryFn: listReplicationTargets, select: data => data.targets })
+export const useTagRules = () => useQuery({ queryKey: keys.tagRules, queryFn: listTagRules, select: data => data.rules, retry: false })
+export const useBackups = () => useQuery({ queryKey: keys.backups, queryFn: getBackups })
 export const useSigningStatus = () => useQuery({ queryKey: keys.signingStatus, queryFn: getSigningStatus })
 export const useSigningPolicies = () =>
   useQuery({ queryKey: keys.signingPolicies, queryFn: listSigningPolicies, select: data => data.policies })

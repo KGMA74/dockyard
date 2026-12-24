@@ -457,7 +457,10 @@
       "testSso": "A testé un fournisseur d'identité",
       "publish-library": "A publié une librairie",
       "deleteLibrary": "A supprimé une version de librairie",
-      "reindexLibraries": "A reconstruit l'index des librairies"
+      "reindexLibraries": "A reconstruit l'index des librairies",
+      "createTagRule": "A protégé des tags",
+      "deleteTagRule": "A retiré la protection de tags",
+      "runBackup": "A lancé une sauvegarde"
     },
     "results": {
       "ok": "OK",
@@ -963,6 +966,7 @@
       "scan_offline": "Base de vulnérabilités hors ligne",
       "require_signed_push": "Pushs signés obligatoires",
       "cosign_keys": "Clés publiques cosign",
+      "backups": "Sauvegarde de la base chaque nuit",
       "maintenance_schedule": "Maintenance de nuit à",
       "gc_grace_period": "Délai de grâce du GC",
       "metrics": "Métriques Prometheus (/metrics)",
@@ -1132,5 +1136,33 @@
       "secrets": "Enregistrez le nom et le secret d'un robot dans les secrets du dépôt GitHub, sous ces noms.",
       "workflow": "Ajoutez le workflow."
     }
+  },
+  "tagRules": {
+    "title": "Tags non modifiables",
+    "description": "Une fois poussé, un tag protégé désigne toujours la même image. Repousser la même image passe, en pousser une autre est refusé.",
+    "new": "Protéger des tags",
+    "newIntro": "La protection vaut pour les tags déjà présents et pour les prochains.",
+    "create": "Protéger ces tags",
+    "tags": "Tags",
+    "tagsHint": "* comme joker. v* protège v1.2.0 et laisse latest libre.",
+    "emptyTitle": "Tous les tags peuvent être déplacés",
+    "emptyBody": "Protégez vos versions : un déploiement de v1.2.0 donnera toujours la même image.",
+    "delete": "Retirer la protection",
+    "deleteBody": "Les tags {{pattern}} pourront de nouveau être remplacés par une autre image."
+  },
+  "backups": {
+    "title": "Sauvegardes",
+    "description": "Une copie de la base (comptes, règles, scans, journal) envoyée chaque nuit sur S3. Les images et librairies n'en font pas partie.",
+    "run": "Sauvegarder maintenant",
+    "done": "Sauvegarde envoyée",
+    "failed": "La sauvegarde a échoué",
+    "offTitle": "Aucune sauvegarde automatique",
+    "offBody": "Si le volume est perdu, les comptes et les règles le sont aussi. Définissez BACKUP_ENABLED=true et un bucket S3 sur le serveur.",
+    "statusOk": "À jour",
+    "statusLate": "En retard",
+    "statusNone": "Pas encore de sauvegarde",
+    "statusFailed": "Dernière sauvegarde échouée",
+    "kept_one": "{{count}} sauvegarde, les {{keep}} plus récentes sont gardées.",
+    "kept_other": "{{count}} sauvegardes, les {{keep}} plus récentes sont gardées."
   }
 }
