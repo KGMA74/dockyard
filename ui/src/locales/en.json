@@ -73,7 +73,9 @@
     "groupAdmin": "Administer",
     "signOut": "Sign out",
     "unknownUser": "Unknown user",
-    "vulnerabilities": "Vulnerabilities"
+    "vulnerabilities": "Vulnerabilities",
+    "libraries": "Libraries",
+    "library": "Libraries"
   },
   "shell": {
     "toggleSidebar": "Toggle sidebar",
@@ -95,7 +97,8 @@
     "page": "Page",
     "tagCount_one": "{{count}} tag",
     "tagCount_other": "{{count}} tags",
-    "empty": "Nothing matches “{{query}}”"
+    "empty": "Nothing matches “{{query}}”",
+    "library": "{{version}}"
   },
   "bell": {
     "title": "Recent activity",
@@ -113,7 +116,8 @@
     "scan": "Scan finished for {{ref}}",
     "import": "Import finished for {{name}}",
     "quotaWarning": "Quota warning: {{name}} is at {{threshold}} of its limit",
-    "threshold": "the warning threshold"
+    "threshold": "the warning threshold",
+    "package": "{{name}} {{version}} was published"
   },
   "eventTypes": {
     "push": "Push",
@@ -122,7 +126,8 @@
     "gc": "Garbage collection",
     "scan": "Scan",
     "import": "Import",
-    "quota_warning": "Quota warning"
+    "quota_warning": "Quota warning",
+    "package": "Library published"
   },
   "login": {
     "subtitle": "Container registry",
@@ -162,12 +167,16 @@
     }
   },
   "pushGuide": {
-    "login": "1. Sign in",
-    "tag": "2. Tag your image for this registry",
-    "push": "3. Push it",
-    "pull": "2. Pull an image",
+    "login": "Sign in",
+    "tag": "Tag your image for this registry",
+    "push": "Push it",
+    "pull": "Pull an image",
     "insecurePrefix": "This registry is served over plain HTTP. Docker refuses it until you add",
-    "insecureSuffix": "to your Docker daemon configuration and restart Docker."
+    "insecureSuffix": "to your Docker daemon configuration and restart Docker.",
+    "run": "Run it",
+    "direction": "What do you want to do?",
+    "direction_push": "Push",
+    "direction_pull": "Pull"
   },
   "overview": {
     "title": "Overview",
@@ -204,7 +213,8 @@
     "pushBody": "The commands below already contain this registry's address.",
     "recentActivity": "Recent activity",
     "recentActivityBody": "Sign-ins, pushes, deletions and configuration changes.",
-    "noActivity": "Nothing recorded yet."
+    "noActivity": "Nothing recorded yet.",
+    "recentLibraries": "Latest libraries"
   },
   "images": {
     "title": "Images",
@@ -443,7 +453,10 @@
       "allowCve": "Accepted a vulnerability",
       "disallowCve": "Removed a vulnerability exception",
       "updateSso": "Changed single sign-on",
-      "testSso": "Tested an identity provider"
+      "testSso": "Tested an identity provider",
+      "publish-library": "Published a library",
+      "deleteLibrary": "Deleted a library version",
+      "reindexLibraries": "Rebuilt the library index"
     },
     "results": {
       "ok": "OK",
@@ -510,7 +523,7 @@
   },
   "retention": {
     "title": "Retention policies",
-    "description": "Rules that delete old tags automatically, every night before garbage collection. The first policy whose pattern matches a repository applies to it.",
+    "description": "Rules that delete old tags automatically, every night before garbage collection. The first policy whose pattern matches a repository applies to it. Libraries are never affected.",
     "newPolicy": "New policy",
     "create": "Create policy",
     "created": "Policy created",
@@ -760,7 +773,7 @@
   },
   "robots": {
     "title": "Robot accounts",
-    "description": "Credentials for CI pipelines and clusters, instead of a person's password. They only work with docker login, cannot delete anything, and cannot open the console.",
+    "description": "Credentials for CI pipelines and clusters, instead of a person's password. They work with docker login and build tools, cannot delete anything, and cannot open the console.",
     "new": "New robot account",
     "newIntro": "The secret is shown once, right after creation.",
     "create": "Create robot account",
@@ -768,9 +781,9 @@
     "nameHint": "Lowercase letters, digits and . _ -. docker login username: {{username}}",
     "descriptionField": "Description",
     "descriptionPlaceholder": "Team A deploy pipeline",
-    "roleHint_pusher": "Can pull and push images.",
-    "roleHint_reader": "Can pull images only — for a cluster or a deployment environment.",
-    "repositoriesHint": "Limit the robot to these repositories — comma-separated, * as wildcard. Leave empty for all repositories.",
+    "roleHint_pusher": "Can pull and push images, install and publish libraries.",
+    "roleHint_reader": "Can pull images and install libraries only — for a cluster or a deployment environment.",
+    "repositoriesHint": "Limit the robot to these repositories — comma-separated, * as wildcard. Leave empty for all repositories. Libraries live under pkg/, e.g. pkg/maven/com/example/* or pkg/npm/scoped/my-team/*.",
     "expires": "Expires",
     "expiresHint": "A secret that expires limits the damage if it leaks into a log.",
     "days_one": "In {{count}} day",
@@ -797,7 +810,8 @@
     "deleteBody": "Everything using this robot loses access to the registry on its next request.",
     "deleted": "Robot account {{name}} deleted",
     "emptyTitle": "No robot account",
-    "emptyBody": "Create one per pipeline or cluster: each gets its own rights, and can be revoked without touching the others."
+    "emptyBody": "Create one per pipeline or cluster: each gets its own rights, and can be revoked without touching the others.",
+    "useForLibraries": "To publish or install libraries"
   },
   "integrations": {
     "title": "Integrations",
@@ -827,7 +841,7 @@
   },
   "replication": {
     "title": "Replication",
-    "description": "Each tag pushed here is copied to every enabled target whose pattern matches — layers and all platforms included. Copies are retried if the target is briefly unreachable.",
+    "description": "Each tag pushed here is copied to every enabled target whose pattern matches — layers and all platforms included. Copies are retried if the target is briefly unreachable. Libraries are not replicated.",
     "newTarget": "New target",
     "formIntro": "The target must be a registry this server can reach and push to.",
     "create": "Create target",
@@ -930,7 +944,10 @@
       "maintenance_schedule": "Retention and GC run daily at",
       "gc_grace_period": "GC grace period",
       "metrics": "Prometheus metrics (/metrics)",
-      "tracing": "OpenTelemetry tracing"
+      "tracing": "OpenTelemetry tracing",
+      "libraries": "Libraries (Maven, npm)",
+      "libraries_url": "Address for build tools",
+      "libraries_max_upload": "Largest library file"
     },
     "storageBackends": {
       "local": "Local disk",
@@ -1024,5 +1041,73 @@
     "accepted": "Accepted",
     "accept": "Accept the risk…",
     "showMore": "Show {{count}} more"
+  },
+  "libraries": {
+    "title": "Libraries",
+    "description": "Private Maven and npm packages, stored next to your images and covered by the same accounts and rights.",
+    "filter": "Filter libraries…",
+    "format": "Format",
+    "format_all": "All",
+    "format_maven": "Maven",
+    "format_npm": "npm",
+    "library": "Library",
+    "latest": "Latest",
+    "versions": "Versions",
+    "published": "Last published",
+    "emptyTitle": "No library yet",
+    "emptyBody": "Publish one with the guide below: it already has this server's address.",
+    "emptyBodyReader": "Libraries you may use show up here once somebody publishes them.",
+    "noMatch": "No library matches these filters",
+    "offTitle": "Libraries are off",
+    "offBody": "Ask an administrator to turn them on.",
+    "offBodyAdmin": "Dockyard can host your Maven and npm packages too. Set these variables on the server, then restart it. Image names starting with pkg/ become reserved."
+  },
+  "library": {
+    "install": "Add it to a project",
+    "installBody": "Credentials and the registry address are set once per project.",
+    "setUp": "Set up a project",
+    "versions": "Versions",
+    "versionsBody": "Pick a version to use it in the snippet above. Published files never change.",
+    "summary_one": "{{count}} version",
+    "summary_other": "{{count}} versions",
+    "filesOf": "Files of {{version}}",
+    "useVersion": "Show how to install {{version}}",
+    "copySha256": "Copy SHA-256",
+    "deleteNamed": "Delete version {{version}}",
+    "deleteTitle": "Delete version {{version}}",
+    "deleteConfirm": "Delete version",
+    "deleteBody": "Projects that pin this version of {{name}} stop building on machines that have not cached it. Storage is reclaimed by the next garbage collection. This cannot be undone.",
+    "deleted": "Deleted {{name}} {{version}}",
+    "notFoundTitle": "Library not found",
+    "notFoundBody": "{{name}} does not exist, or your account cannot see it.",
+    "back": "All libraries"
+  },
+  "guide": {
+    "title": "Publish and install",
+    "description": "Files to paste into your project, with this server's address already filled in.",
+    "direction": "What do you want to do?",
+    "tool": "Build tool",
+    "publish": "Publish",
+    "install": "Install",
+    "createRobot": "Create a robot account",
+    "immutable": "A published version never changes: the same files again are accepted, different ones are refused with 409. Publish 1.0.0-rc.1 rather than -SNAPSHOT, which is not supported.",
+    "tools": {
+      "gradle": "Gradle",
+      "maven": "Maven",
+      "npm": "npm",
+      "pnpm": "pnpm",
+      "yarn": "Yarn",
+      "actions": "GitHub Actions"
+    },
+    "steps": {
+      "credentials": "Give your shell the credentials: a robot account for CI, your own username and password or CLI secret on your machine.",
+      "npmCredentials": "Give your shell the credentials. npm wants them joined and encoded in base64.",
+      "configure": "Tell the project where to publish.",
+      "settings": "Let Maven read the credentials from the environment. This file holds no secret: commit it.",
+      "run": "Run it.",
+      "dependency": "Declare the repository and the dependency.",
+      "secrets": "Store a robot's username and secret as repository secrets, under these names.",
+      "workflow": "Add the workflow."
+    }
   }
 }

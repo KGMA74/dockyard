@@ -155,7 +155,7 @@ scan:
 
 libraries:
   # Maven and npm repositories on /maven and /npm, next to the images
-  # (registry.mode=embedded only). See docs/libraries.md.
+  # (registry.mode=embedded only). See LIBRARIES.md.
   # Before enabling: image names starting with "pkg/" become reserved.
   enabled: false
   # Address build tools use, with no path. Empty = https://<first ingress host>.

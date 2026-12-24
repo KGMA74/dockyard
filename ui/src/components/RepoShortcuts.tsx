@@ -5,8 +5,7 @@ import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { registryHost, triggerScan, type TagInfo } from '@/api'
 import { keys } from '@/lib/queries'
-import { cn } from '@/lib/utils'
-import { CopyButton, errorMessage, Spinner } from './kit'
+import { CodeBlock, errorMessage, Segmented, Spinner } from './kit'
 import { CompactScan } from './ScanBadges'
 import VulnerabilityReport from './VulnerabilityReport'
 import { Button } from '@/components/ui/button'
@@ -155,41 +154,14 @@ export function PullCommands({ repo, tag }: { repo: string; tag: string }) {
     <div className="max-w-2xl space-y-1.5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-muted-foreground">{t('repository.pull')}</p>
-        <div
-          role="tablist"
-          aria-label={t('repository.pullTool')}
-          className="flex gap-0.5 rounded-md border p-0.5"
-        >
-          {PULL_TOOLS.map(name => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={tool === name}
-              onClick={() => setTool(name)}
-              className={cn(
-                'rounded px-2 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                tool === name
-                  ? 'bg-foreground text-background'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {t(`repository.tool_${name}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('repository.pullTool')}
+          value={tool}
+          onChange={setTool}
+          options={PULL_TOOLS.map(value => ({ value, label: t(`repository.tool_${value}`) }))}
+        />
       </div>
-      <div className="flex items-start gap-2 rounded-lg border bg-muted/50 py-1 pr-1 pl-3">
-        <pre className="min-w-0 flex-1 overflow-x-auto py-1 text-xs [scrollbar-width:none]">
-          {tool !== 'kubernetes' && (
-            <span className="select-none text-muted-foreground/70" aria-hidden="true">
-              ${' '}
-            </span>
-          )}
-          {snippet}
-        </pre>
-        <CopyButton value={snippet} />
-      </div>
+      <CodeBlock shell={tool !== 'kubernetes'}>{snippet}</CodeBlock>
       {tool === 'kubernetes' && (
         <p className="text-xs text-muted-foreground">{t('repository.kubernetesHint')}</p>
       )}

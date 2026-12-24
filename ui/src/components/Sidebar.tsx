@@ -1,8 +1,10 @@
+import { useMemo } from 'react'
 import {
   Activity,
   Box,
   Bug,
   HardDrive,
+  Library,
   LayoutDashboard,
   LogOut,
   Plug,
@@ -15,7 +17,7 @@ import { DockyardMark } from '@/components/Logo'
 import { Link, type PageId } from '@/lib/router'
 import { useSession } from '@/lib/session'
 import { RoleBadge, UserAvatar } from './kit'
-import { useMe } from '@/lib/queries'
+import { useMe, usePackages } from '@/lib/queries'
 import {
   Sidebar,
   SidebarContent,
@@ -50,6 +52,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { page: 'overview', href: '/', icon: LayoutDashboard },
       { page: 'images', href: '/images', icon: Box },
+      { page: 'libraries', href: '/libraries', icon: Library },
     ],
   },
   {
@@ -70,11 +73,22 @@ export const NAVIGATION: NavGroup[] = [
   },
 ]
 
-export function visibleNavigation(isAdmin: boolean): NavGroup[] {
-  return NAVIGATION.map(group => ({
-    ...group,
-    items: group.items.filter(item => isAdmin || !item.adminOnly),
-  })).filter(group => group.items.length > 0)
+/** The navigation this account sees. Libraries stay hidden from people who
+ *  could do nothing about them being off; admins learn there how to turn
+ *  them on. */
+export function useNavigation(): NavGroup[] {
+  const { isAdmin } = useSession()
+  const libraries = usePackages()
+  return useMemo(
+    () =>
+      NAVIGATION.map(group => ({
+        ...group,
+        items: group.items.filter(
+          item => isAdmin || (!item.adminOnly && (item.page !== 'libraries' || libraries.data?.enabled)),
+        ),
+      })).filter(group => group.items.length > 0),
+    [isAdmin, libraries.data?.enabled],
+  )
 }
 
 interface Props {
@@ -87,7 +101,8 @@ export default function AppSidebar({ current, onLogout }: Props) {
   const { t } = useTranslation()
   const session = useSession()
   const me = useMe()
-  const active = current === 'repository' ? 'images' : current
+  const navigation = useNavigation()
+  const active = current === 'repository' ? 'images' : current === 'library' ? 'libraries' : current
   const username = session.username ?? t('nav.unknownUser')
 
   return (
@@ -103,7 +118,7 @@ export default function AppSidebar({ current, onLogout }: Props) {
       </SidebarHeader>
 
       <SidebarContent>
-        {visibleNavigation(session.isAdmin).map((group, index) => (
+        {navigation.map((group, index) => (
           <SidebarGroup key={group.labelKey ?? index}>
             {group.labelKey && <SidebarGroupLabel>{t(group.labelKey)}</SidebarGroupLabel>}
             <SidebarGroupContent>

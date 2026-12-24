@@ -98,7 +98,7 @@ async function req<T>(path: string, opts?: ReqOptions, retried = false): Promise
   return res.json() as Promise<T>
 }
 
-export type RegistryEventType = 'push' | 'delete' | 'retention' | 'gc' | 'scan' | 'import' | 'quota_warning'
+export type RegistryEventType = 'push' | 'delete' | 'retention' | 'gc' | 'scan' | 'import' | 'quota_warning' | 'package'
 
 export interface RegistryEvent {
   type: RegistryEventType
@@ -125,6 +125,8 @@ export function formatEventMessage(event: RegistryEvent): string {
       return i18n.t('events.scan', { ref })
     case 'import':
       return i18n.t('events.import', { name: event.name })
+    case 'package':
+      return i18n.t('events.package', { name: event.name, version: event.tag })
     case 'quota_warning':
       return i18n.t('events.quotaWarning', { name: event.name, threshold: event.tag ?? i18n.t('events.threshold') })
     default:
@@ -393,6 +395,31 @@ export interface RepoSummary {
 
 export async function getRepositories(): Promise<{ repositories: RepoSummary[]; total: number }> {
   return req('/repositories')
+}
+
+export type Library = GeneratedSchemas['Library']
+export type LibraryVersion = GeneratedSchemas['LibraryVersion']
+
+export async function getPackages(): Promise<{
+  enabled: boolean
+  /** Address build tools use; differs from this page's behind some proxies. */
+  public_url: string
+  packages: Library[]
+  total: number
+}> {
+  return req('/packages')
+}
+
+export async function getPackageVersions(
+  repo: string,
+): Promise<{ format: Library['format']; name: string; repo: string; versions: LibraryVersion[] }> {
+  return req(`/packages/versions?name=${encodeURIComponent(repo)}`)
+}
+
+export async function deletePackageVersion(repo: string, version: string): Promise<void> {
+  return req(`/packages/versions?name=${encodeURIComponent(repo)}&version=${encodeURIComponent(version)}`, {
+    method: 'DELETE',
+  })
 }
 
 export interface TagScanSummary {

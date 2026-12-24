@@ -4,6 +4,7 @@ import { ChevronRight, Lock, Search, SearchX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { formatEventMessage, logout, subscribeToEvents, type RegistryEvent } from '@/api'
+import { libraryName } from '@/lib/libraries'
 import { invalidateForEvent } from '@/lib/queries'
 import { Link, useLocation, type PageId, type Route } from '@/lib/router'
 import { useSession } from '@/lib/session'
@@ -16,6 +17,8 @@ import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ImagesPage from '@/pages/ImagesPage'
+import LibrariesPage from '@/pages/LibrariesPage'
+import LibraryPage from '@/pages/LibraryPage'
 import OverviewPage from '@/pages/OverviewPage'
 import RepositoryPage from '@/pages/RepositoryPage'
 
@@ -64,6 +67,10 @@ function PageContent({ route }: { route: Route }) {
       return <ImagesPage />
     case 'repository':
       return <RepositoryPage key={route.repo} repo={route.repo} />
+    case 'libraries':
+      return <LibrariesPage />
+    case 'library':
+      return <LibraryPage key={route.repo} repo={route.repo} />
     case 'activity':
       return <ActivityPage />
     case 'storage':
@@ -93,14 +100,18 @@ function PageContent({ route }: { route: Route }) {
 
 function Breadcrumb({ route }: { route: Route }) {
   const { t } = useTranslation()
-  if (route.page === 'repository') {
+  if (route.page === 'repository' || route.page === 'library') {
+    const isLibrary = route.page === 'library'
     return (
       <nav aria-label={t('shell.breadcrumb')} className="flex min-w-0 items-center gap-1 text-sm">
-        <Link to="/images" className="shrink-0 text-muted-foreground hover:text-foreground">
-          {t('nav.images')}
+        <Link
+          to={isLibrary ? '/libraries' : '/images'}
+          className="shrink-0 text-muted-foreground hover:text-foreground"
+        >
+          {t(isLibrary ? 'nav.libraries' : 'nav.images')}
         </Link>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
-        <span className="truncate font-mono text-[13px] font-medium">{route.repo}</span>
+        <span className="truncate font-mono text-[13px] font-medium">{isLibrary ? (libraryName(route.repo) ?? route.repo) : route.repo}</span>
       </nav>
     )
   }
@@ -136,7 +147,7 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
       const ownAction = event.actor === me && (event.type === 'delete' || event.type === 'gc')
       if (ownAction) return
       const message = formatEventMessage(event)
-      if (event.type === 'push') toast.success(message)
+      if (event.type === 'push' || event.type === 'package') toast.success(message)
       else if (event.type === 'quota_warning') toast.warning(message)
       else toast.info(message)
     }
@@ -165,7 +176,11 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
   }, [])
 
   const pageTitle =
-    route.page === 'repository' ? route.repo : route.page === 'notFound' ? t('shell.notFoundTitle') : t(`nav.${route.page}`)
+    route.page === 'repository'
+      ? route.repo
+      : route.page === 'library'
+        ? (libraryName(route.repo) ?? route.repo)
+        : route.page === 'notFound' ? t('shell.notFoundTitle') : t(`nav.${route.page}`)
   useEffect(() => {
     document.title = `${pageTitle} · Dockyard`
   }, [pageTitle])

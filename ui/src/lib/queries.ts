@@ -11,6 +11,8 @@ import {
   getManifestDetails,
   getMe,
   getRepositories,
+  getPackages,
+  getPackageVersions,
   getScanVulnerabilities,
   getServerConfig,
   getSetup,
@@ -37,6 +39,8 @@ export const keys = {
   repositories: ['repositories'] as const,
   tags: (repo: string) => ['tags', repo] as const,
   manifest: (repo: string, reference: string) => ['manifest', repo, reference] as const,
+  packages: ['packages'] as const,
+  packageVersions: (repo: string) => ['packages', repo] as const,
   stats: ['storage-stats'] as const,
   health: ['health'] as const,
   insights: ['insights'] as const,
@@ -63,6 +67,12 @@ export const keys = {
 
 export const useRepositories = () =>
   useQuery({ queryKey: keys.repositories, queryFn: getRepositories, select: data => data.repositories })
+
+/** Libraries (Maven, npm), and whether the feature is on. */
+export const usePackages = () => useQuery({ queryKey: keys.packages, queryFn: getPackages })
+
+export const usePackageVersions = (repo: string) =>
+  useQuery({ queryKey: keys.packageVersions(repo), queryFn: () => getPackageVersions(repo) })
 
 export const useTags = (repo: string) =>
   useQuery({ queryKey: keys.tags(repo), queryFn: () => getTags(repo), select: data => data.tags ?? [] })
@@ -165,6 +175,8 @@ export function invalidateForEvent(client: QueryClient, event: RegistryEvent): v
   if (event.type === 'scan') {
     // The tag list shows each tag's latest scan too.
     stale.push(['scans'], keys.tags(event.name))
+  } else if (event.type === 'package') {
+    stale.push(keys.packages, keys.stats, keys.quotas)
   } else if (event.type === 'quota_warning') {
     stale.push(keys.quotas)
   } else {

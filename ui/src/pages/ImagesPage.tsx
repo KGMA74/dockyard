@@ -8,7 +8,7 @@ import { Link, repoHref, setQueryParam, useLocation } from '@/lib/router'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import DeleteModal from '@/components/DeleteModal'
-import { EmptyState, ErrorState, NativeSelect, Page, PageHeader, Panel, TableSkeleton, Timestamp } from '@/components/kit'
+import { EmptyState, ErrorState, NativeSelect, Page, PageHeader, Panel, Segmented, TableSkeleton, Timestamp } from '@/components/kit'
 import PushGuide from '@/components/PushGuide'
 import TagSearch from '@/components/TagSearch'
 import { Button } from '@/components/ui/button'
@@ -139,22 +139,12 @@ export default function ImagesPage() {
             </label>
           )}
 
-          <div role="tablist" aria-label={t('images.view')} className="flex rounded-lg border bg-card p-0.5 text-xs">
-            {(['repositories', 'tags'] as const).map(option => (
-              <button
-                key={option}
-                role="tab"
-                aria-selected={view === option}
-                onClick={() => setQueryParam('view', option === 'tags' ? 'tags' : null, { replace: true })}
-                className={cn(
-                  'rounded-md px-2.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                  view === option ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`images.view_${option}`)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={t('images.view')}
+            value={view}
+            onChange={option => setQueryParam('view', option === 'tags' ? 'tags' : null, { replace: true })}
+            options={(['repositories', 'tags'] as const).map(value => ({ value, label: t(`images.view_${value}`) }))}
+          />
         </div>
 
         {view === 'tags' ? (

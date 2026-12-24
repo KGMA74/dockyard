@@ -13,6 +13,7 @@ import {
 } from '@/api'
 import { keys, useInvalidate, useRobots } from '@/lib/queries'
 import {
+  CodeBlock,
   Command,
   ConfirmDialog,
   CopyButton,
@@ -174,6 +175,12 @@ function SecretDialog({ robot, onClose }: { robot: RobotWithSecret; onClose: () 
               </dd>
             </div>
           </dl>
+          {robot.repo_patterns.some(pattern => pattern.startsWith('pkg/')) && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium">{t('robots.useForLibraries')}</p>
+              <CodeBlock shell>{`export DOCKYARD_USER='${robot.username}'\nexport DOCKYARD_TOKEN='${robot.secret}'`}</CodeBlock>
+            </div>
+          )}
           <div className="space-y-1.5">
             <p className="text-xs font-medium">{t('robots.useInCi')}</p>
             <Command>{`echo "$DOCKYARD_TOKEN" | docker login ${host} -u '${robot.username}' --password-stdin`}</Command>

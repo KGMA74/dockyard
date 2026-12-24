@@ -23,7 +23,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-const EVENT_TYPES: RegistryEventType[] = ['push', 'delete', 'retention', 'gc', 'scan', 'import', 'quota_warning']
+const EVENT_TYPES: RegistryEventType[] = ['push', 'package', 'delete', 'retention', 'gc', 'scan', 'import', 'quota_warning']
 
 function WebhookDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()

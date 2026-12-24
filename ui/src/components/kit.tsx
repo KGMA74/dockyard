@@ -301,6 +301,95 @@ export function Command({ children, className }: { children: string; className?:
   )
 }
 
+/** A file or a longer script to paste, with its name and a copy button. */
+export function CodeBlock({
+  children,
+  file,
+  shell,
+  className,
+}: {
+  children: string
+  /** Name of the file it goes in. */
+  file?: string
+  /** Commands to run rather than a file: each line gets a prompt. */
+  shell?: boolean
+  className?: string
+}) {
+  return (
+    <figure className={cn('overflow-hidden rounded-lg border bg-muted/50', className)}>
+      {file && (
+        <figcaption className="flex items-center justify-between gap-2 border-b py-1 pr-1 pl-3">
+          <code className="truncate text-xs text-muted-foreground">{file}</code>
+          <CopyButton value={children} />
+        </figcaption>
+      )}
+      <div className="flex items-start gap-2 py-1 pr-1 pl-3">
+        <pre tabIndex={0} className="min-w-0 flex-1 overflow-x-auto py-1.5 text-xs leading-relaxed outline-none focus-visible:underline">
+          {shell
+            ? children.split('\n').map((line, index) => (
+                <span key={index} className="block">
+                  <span className="text-muted-foreground/70 select-none" aria-hidden="true">
+                    ${' '}
+                  </span>
+                  {line}
+                </span>
+              ))
+            : children}
+        </pre>
+        {!file && <CopyButton value={children} />}
+      </div>
+    </figure>
+  )
+}
+
+/** Picks one of a few options in place: a view, a tool, a direction. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  /** What is being chosen, for screen readers. */
+  label: string
+  value: T
+  onChange: (value: T) => void
+  options: { value: T; label: string }[]
+  className?: string
+}) {
+  if (options.length < 2) return null
+  return (
+    <div role="group" aria-label={label} className={cn('flex w-fit flex-wrap rounded-lg border bg-card p-0.5 text-xs', className)}>
+      {options.map(option => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            'rounded-md px-2.5 py-1 font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+            value === option.value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** `group:artifact` or `@scope/name` with the owner dimmed, so the library
+ *  itself stands out in a list that shares the same prefix. */
+export function LibraryName({ name }: { name: string }) {
+  const cut = Math.max(name.lastIndexOf(':'), name.lastIndexOf('/')) + 1
+  return (
+    <span className="min-w-0 font-mono text-[13px] wrap-anywhere whitespace-normal">
+      {cut > 0 && <span className="text-muted-foreground">{name.slice(0, cut)}</span>}
+      <span className="font-medium">{name.slice(cut)}</span>
+    </span>
+  )
+}
+
 /** A digest shortened for display, full value on hover, one click to copy. */
 export function Digest({ value, className }: { value: string; className?: string }) {
   const { t } = useTranslation()

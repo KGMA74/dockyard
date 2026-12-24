@@ -73,7 +73,9 @@
     "groupAdmin": "Administration",
     "signOut": "Se déconnecter",
     "unknownUser": "Utilisateur inconnu",
-    "vulnerabilities": "Vulnérabilités"
+    "vulnerabilities": "Vulnérabilités",
+    "libraries": "Librairies",
+    "library": "Librairies"
   },
   "shell": {
     "toggleSidebar": "Afficher ou masquer le menu",
@@ -95,7 +97,8 @@
     "page": "Page",
     "tagCount_one": "{{count}} tag",
     "tagCount_other": "{{count}} tags",
-    "empty": "Aucun résultat pour « {{query}} »"
+    "empty": "Aucun résultat pour « {{query}} »",
+    "library": "{{version}}"
   },
   "bell": {
     "title": "Activité récente",
@@ -113,7 +116,8 @@
     "scan": "Scan terminé pour {{ref}}",
     "import": "Import terminé pour {{name}}",
     "quotaWarning": "Alerte quota : {{name}} atteint {{threshold}} de sa limite",
-    "threshold": "le seuil d'alerte"
+    "threshold": "le seuil d'alerte",
+    "package": "{{name}} {{version}} a été publiée"
   },
   "eventTypes": {
     "push": "Push",
@@ -122,7 +126,8 @@
     "gc": "Garbage collection",
     "scan": "Scan",
     "import": "Import",
-    "quota_warning": "Alerte quota"
+    "quota_warning": "Alerte quota",
+    "package": "Librairie publiée"
   },
   "login": {
     "subtitle": "Registre de conteneurs",
@@ -162,12 +167,16 @@
     }
   },
   "pushGuide": {
-    "login": "1. Connectez-vous",
-    "tag": "2. Taguez votre image pour ce registre",
-    "push": "3. Poussez-la",
-    "pull": "2. Tirez une image",
+    "login": "Connectez-vous",
+    "tag": "Taguez votre image pour ce registre",
+    "push": "Poussez-la",
+    "pull": "Tirez une image",
     "insecurePrefix": "Ce registre est servi en HTTP simple. Docker le refuse tant que vous n'avez pas ajouté",
-    "insecureSuffix": "à la configuration du démon Docker, puis redémarré Docker."
+    "insecureSuffix": "à la configuration du démon Docker, puis redémarré Docker.",
+    "run": "Lancez-la",
+    "direction": "Que voulez-vous faire ?",
+    "direction_push": "Pousser",
+    "direction_pull": "Tirer"
   },
   "overview": {
     "title": "Vue d'ensemble",
@@ -204,7 +213,8 @@
     "pushBody": "Les commandes ci-dessous contiennent déjà l'adresse de ce registre.",
     "recentActivity": "Activité récente",
     "recentActivityBody": "Connexions, pushs, suppressions et changements de configuration.",
-    "noActivity": "Rien d'enregistré pour l'instant."
+    "noActivity": "Rien d'enregistré pour l'instant.",
+    "recentLibraries": "Dernières librairies"
   },
   "images": {
     "title": "Images",
@@ -443,7 +453,10 @@
       "allowCve": "A accepté une vulnérabilité",
       "disallowCve": "A retiré une exception de vulnérabilité",
       "updateSso": "A modifié l'authentification unique",
-      "testSso": "A testé un fournisseur d'identité"
+      "testSso": "A testé un fournisseur d'identité",
+      "publish-library": "A publié une librairie",
+      "deleteLibrary": "A supprimé une version de librairie",
+      "reindexLibraries": "A reconstruit l'index des librairies"
     },
     "results": {
       "ok": "OK",
@@ -510,7 +523,7 @@
   },
   "retention": {
     "title": "Politiques de rétention",
-    "description": "Règles qui suppriment automatiquement les anciens tags, chaque nuit avant le garbage collection. La première politique dont le motif correspond à un dépôt s'y applique.",
+    "description": "Règles qui suppriment automatiquement les anciens tags, chaque nuit avant le garbage collection. La première politique dont le motif correspond à un dépôt s'y applique. Les librairies ne sont jamais concernées.",
     "newPolicy": "Nouvelle politique",
     "create": "Créer la politique",
     "created": "Politique créée",
@@ -760,7 +773,7 @@
   },
   "robots": {
     "title": "Comptes robots",
-    "description": "Des identifiants pour la CI et les clusters, à la place du mot de passe d'une personne. Ils ne servent qu'à docker login, ne peuvent rien supprimer, et n'ouvrent pas la console.",
+    "description": "Des identifiants pour la CI et les clusters, à la place du mot de passe d'une personne. Ils servent à docker login et aux outils de build, ne peuvent rien supprimer, et n'ouvrent pas la console.",
     "new": "Nouveau compte robot",
     "newIntro": "Le secret est affiché une seule fois, juste après la création.",
     "create": "Créer le compte robot",
@@ -768,9 +781,9 @@
     "nameHint": "Minuscules, chiffres et . _ -. Identifiant docker login : {{username}}",
     "descriptionField": "Description",
     "descriptionPlaceholder": "Pipeline de déploiement de l'équipe A",
-    "roleHint_pusher": "Peut tirer et pousser des images.",
-    "roleHint_reader": "Peut seulement tirer des images — pour un cluster ou un environnement de déploiement.",
-    "repositoriesHint": "Limite le robot à ces dépôts — séparés par des virgules, * comme joker. Vide pour tous les dépôts.",
+    "roleHint_pusher": "Peut tirer et pousser des images, installer et publier des librairies.",
+    "roleHint_reader": "Peut seulement tirer des images et installer des librairies — pour un cluster ou un environnement de déploiement.",
+    "repositoriesHint": "Limite le robot à ces dépôts — séparés par des virgules, * comme joker. Vide pour tous les dépôts. Les librairies sont sous pkg/, par exemple pkg/maven/com/example/* ou pkg/npm/scoped/my-team/*.",
     "expires": "Expiration",
     "expiresHint": "Un secret qui expire limite les dégâts s'il fuit dans un log.",
     "days_one": "Dans {{count}} jour",
@@ -797,7 +810,8 @@
     "deleteBody": "Tout ce qui utilise ce robot perd l'accès au registre dès sa prochaine requête.",
     "deleted": "Compte robot {{name}} supprimé",
     "emptyTitle": "Aucun compte robot",
-    "emptyBody": "Créez-en un pour chaque pipeline ou cluster : chacun aura ses propres droits, et pourra être révoqué sans toucher aux autres."
+    "emptyBody": "Créez-en un pour chaque pipeline ou cluster : chacun aura ses propres droits, et pourra être révoqué sans toucher aux autres.",
+    "useForLibraries": "Pour publier ou installer des librairies"
   },
   "integrations": {
     "title": "Intégrations",
@@ -827,7 +841,7 @@
   },
   "replication": {
     "title": "Réplication",
-    "description": "Chaque tag poussé ici est copié vers toutes les cibles actives dont le motif correspond — couches et plateformes comprises. Les copies sont retentées si la cible est momentanément injoignable.",
+    "description": "Chaque tag poussé ici est copié vers toutes les cibles actives dont le motif correspond — couches et plateformes comprises. Les copies sont retentées si la cible est momentanément injoignable. Les librairies ne sont pas répliquées.",
     "newTarget": "Nouvelle cible",
     "formIntro": "La cible doit être un registre que ce serveur peut joindre et vers lequel il peut pousser.",
     "create": "Créer la cible",
@@ -930,7 +944,10 @@
       "maintenance_schedule": "Rétention et GC chaque jour à",
       "gc_grace_period": "Délai de grâce du GC",
       "metrics": "Métriques Prometheus (/metrics)",
-      "tracing": "Traces OpenTelemetry"
+      "tracing": "Traces OpenTelemetry",
+      "libraries": "Librairies (Maven, npm)",
+      "libraries_url": "Adresse pour les outils de build",
+      "libraries_max_upload": "Taille maximale d'un fichier"
     },
     "storageBackends": {
       "local": "Disque local",
@@ -1024,5 +1041,73 @@
     "accepted": "Acceptée",
     "accept": "Accepter le risque…",
     "showMore": "Afficher {{count}} de plus"
+  },
+  "libraries": {
+    "title": "Librairies",
+    "description": "Vos paquets Maven et npm privés, rangés à côté des images, avec les mêmes comptes et les mêmes droits.",
+    "filter": "Filtrer les librairies…",
+    "format": "Format",
+    "format_all": "Toutes",
+    "format_maven": "Maven",
+    "format_npm": "npm",
+    "library": "Librairie",
+    "latest": "Dernière",
+    "versions": "Versions",
+    "published": "Dernière publication",
+    "emptyTitle": "Aucune librairie pour l'instant",
+    "emptyBody": "Publiez-en une avec le guide ci-dessous : il contient déjà l'adresse de ce serveur.",
+    "emptyBodyReader": "Les librairies que vous pouvez utiliser apparaîtront ici dès que quelqu'un les publiera.",
+    "noMatch": "Aucune librairie ne correspond à ces filtres",
+    "offTitle": "Les librairies sont désactivées",
+    "offBody": "Demandez à un administrateur de les activer.",
+    "offBodyAdmin": "Dockyard peut aussi héberger vos paquets Maven et npm. Définissez ces variables sur le serveur, puis redémarrez-le. Les noms d'image commençant par pkg/ deviennent réservés."
+  },
+  "library": {
+    "install": "L'ajouter à un projet",
+    "installBody": "Les identifiants et l'adresse du registre se règlent une fois par projet.",
+    "setUp": "Préparer un projet",
+    "versions": "Versions",
+    "versionsBody": "Choisissez une version pour l'utiliser dans l'extrait ci-dessus. Les fichiers publiés ne changent jamais.",
+    "summary_one": "{{count}} version",
+    "summary_other": "{{count}} versions",
+    "filesOf": "Fichiers de {{version}}",
+    "useVersion": "Voir comment installer {{version}}",
+    "copySha256": "Copier le SHA-256",
+    "deleteNamed": "Supprimer la version {{version}}",
+    "deleteTitle": "Supprimer la version {{version}}",
+    "deleteConfirm": "Supprimer la version",
+    "deleteBody": "Les projets qui utilisent cette version de {{name}} ne se construiront plus sur les machines qui ne l'ont pas en cache. L'espace est récupéré au prochain garbage collection. Cette action est irréversible.",
+    "deleted": "{{name}} {{version}} supprimée",
+    "notFoundTitle": "Librairie introuvable",
+    "notFoundBody": "{{name}} n'existe pas, ou votre compte ne peut pas la voir.",
+    "back": "Toutes les librairies"
+  },
+  "guide": {
+    "title": "Publier et installer",
+    "description": "Des fichiers à coller dans votre projet, avec l'adresse de ce serveur déjà remplie.",
+    "direction": "Que voulez-vous faire ?",
+    "tool": "Outil de build",
+    "publish": "Publier",
+    "install": "Installer",
+    "createRobot": "Créer un compte robot",
+    "immutable": "Une version publiée ne change jamais : les mêmes fichiers sont acceptés, des fichiers différents sont refusés avec une erreur 409. Publiez 1.0.0-rc.1 plutôt que -SNAPSHOT, qui n'est pas pris en charge.",
+    "tools": {
+      "gradle": "Gradle",
+      "maven": "Maven",
+      "npm": "npm",
+      "pnpm": "pnpm",
+      "yarn": "Yarn",
+      "actions": "GitHub Actions"
+    },
+    "steps": {
+      "credentials": "Donnez les identifiants à votre terminal : un compte robot pour la CI, votre nom d'utilisateur et votre mot de passe ou secret CLI sur votre poste.",
+      "npmCredentials": "Donnez les identifiants à votre terminal. npm les veut réunis et encodés en base64.",
+      "configure": "Indiquez au projet où publier.",
+      "settings": "Laissez Maven lire les identifiants dans l'environnement. Ce fichier ne contient aucun secret : commitez-le.",
+      "run": "Lancez la commande.",
+      "dependency": "Déclarez le dépôt et la dépendance.",
+      "secrets": "Enregistrez le nom et le secret d'un robot dans les secrets du dépôt GitHub, sous ces noms.",
+      "workflow": "Ajoutez le workflow."
+    }
   }
 }

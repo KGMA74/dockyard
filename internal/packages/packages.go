@@ -1,6 +1,6 @@
 // Package packages stores and serves libraries (Maven, npm) next to the
 // Docker images: one OCI manifest per version, in a repository under pkg/.
-// See manifest.go for the storage format and docs/libraries.md for its use.
+// See manifest.go for the storage format and LIBRARIES.md for its use.
 package packages
 
 import (
