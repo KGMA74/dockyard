@@ -8,6 +8,7 @@ import (
 	"dockyard/internal/events"
 	"dockyard/internal/reference"
 	"dockyard/internal/storage"
+	"dockyard/internal/tagrule"
 
 	"github.com/labstack/echo/v4"
 )
@@ -15,10 +16,14 @@ import (
 // Handler exposes repository export/import (admin only, embedded/mirror).
 type Handler struct {
 	backend storage.Backend
-	hub     *events.Hub // optional; import completion is published when set
+	rules   *tagrule.Rules // optional; immutable tags an import must not move
+	hub     *events.Hub    // optional; import completion is published when set
 }
 
 func NewHandler(backend storage.Backend) *Handler { return &Handler{backend: backend} }
+
+// SetTagRules makes Import refuse to move immutable tags.
+func (h *Handler) SetTagRules(rules *tagrule.Rules) { h.rules = rules }
 
 // SetHub makes Import publish an "import" event on completion (SSE + webhooks).
 func (h *Handler) SetHub(hub *events.Hub) { h.hub = hub }
@@ -52,7 +57,7 @@ func (h *Handler) Import(c echo.Context) error {
 	if !reference.ValidName(name) {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "param 'name' must be a valid repository name"})
 	}
-	tags, err := Import(c.Request().Body, h.backend, name)
+	tags, err := Import(c.Request().Body, h.backend, name, h.rules)
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}

@@ -31,8 +31,13 @@ jobs:
           helm template t helm/dockyard --set libraries.enabled=true \
             --set libraries.publicURL=https://registry.example.com > libraries.yaml
           grep -q 'PACKAGES_PUBLIC_URL: "https://registry.example.com"' libraries.yaml
+          helm template t helm/dockyard --set backup.enabled=true --set backup.s3.endpoint=s3.example.com \
+            --set backup.s3.accessKey=k --set backup.s3.secretKey=s > backup.yaml
+          grep -q 'BACKUP_S3_ENDPOINT: "s3.example.com"' backup.yaml
+          grep -q 'BACKUP_S3_SECRET_KEY: "s"' backup.yaml
       - name: Refuse unsupported configurations
         run: |
+          ! helm template t helm/dockyard --set backup.enabled=true 2>/dev/null
           ! helm template t helm/dockyard --set libraries.enabled=true 2>/dev/null
           ! helm template t helm/dockyard --set libraries.enabled=true --set registry.mode=proxy 2>/dev/null
           # Never root, apart from the one-off conversion of old volumes.
@@ -198,6 +203,7 @@ jobs:
           REGISTRY_STORAGE_PATH=/tmp/dockyard-data PORT=5000 \
           AUTH_USERNAME=admin AUTH_PASSWORD=changeme123 JWT_SECRET=ci-libraries-secret \
           PACKAGES_ENABLED=true PACKAGES_PUBLIC_URL="$DOCKYARD_URL" \
+          PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2 PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org \
           nohup /tmp/dockyard > /tmp/dockyard.log 2>&1 &
           curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null "$DOCKYARD_URL/health"
           jwt="$(curl -sf "$DOCKYARD_URL/api/admin/auth/login" -H 'Content-Type: application/json' \
@@ -296,6 +302,7 @@ jobs:
         run: |
           docker run -d --name dockyard --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
             -p 5000:8080 -v old:/data/registry -e JWT_SECRET=ci -e SCAN_ENABLED=true \
+            -e PACKAGES_ENABLED=true -e PACKAGES_PUBLIC_URL=http://localhost:5000 \
             -e AUTH_USERNAME=admin -e AUTH_PASSWORD=changeme123 dockyard:ci
           timeout 60 sh -c 'until curl -sf http://localhost:5000/health; do sleep 1; done'
           docker login localhost:5000 -u admin -p changeme123
@@ -306,13 +313,37 @@ jobs:
             -d '{"username":"admin","password":"changeme123"}' | jq -r .token)"
           api() { curl -sf -H "Authorization: Bearer $token" "$@"; }
           api http://localhost:5000/api/admin/scans -H 'Content-Type: application/json' -d '{"name":"ci/old","reference":"1"}'
-          for i in $(seq 60); do
+          for i in $(seq 150); do
             scans="$(api http://localhost:5000/api/admin/scans)"
             grep -qE '"status":"(completed|failed|done|success|succeeded)"' <<< "$scans" && break
             sleep 2
           done
           echo "$scans"
           jq -e '[.. | objects | select(has("critical_count")) | .critical_count] | max > 0' <<< "$scans"
+
+          # Libraries: log4shell through a POM, an old lodash through npm.
+          mkdir -p lib && cd lib
+          cat > a-1.0.0.pom <<'XML'
+          <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+          <groupId>ci</groupId><artifactId>a</artifactId><version>1.0.0</version><dependencies><dependency>
+          <groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>2.14.1</version>
+          </dependency></dependencies></project>
+          XML
+          curl -sf -u admin:changeme123 -T a-1.0.0.pom http://localhost:5000/maven/ci/a/1.0.0/a-1.0.0.pom
+          echo '{"name":"@ci/b","version":"1.0.0","dependencies":{"lodash":"^4.17.0"}}' > package.json
+          printf '@ci:registry=http://localhost:5000/npm/\n//localhost:5000/npm/:_auth=%s\n' "$(printf admin:changeme123 | base64)" > .npmrc
+          npm publish
+          for repo in pkg/maven/ci/a pkg/npm/scoped/ci/b; do
+            api http://localhost:5000/api/admin/scans -H 'Content-Type: application/json' -d "{\"name\":\"$repo\",\"reference\":\"1.0.0\"}"
+            for i in $(seq 150); do
+              scans="$(api "http://localhost:5000/api/admin/scans?name=$repo")"
+              grep -qE '"status":"(failed|succeeded)"' <<< "$scans" && break
+              sleep 2
+            done
+            echo "$scans"
+            jq -e '.scans[0] | .critical_count + .high_count > 0' <<< "$scans"
+          done
+          ! docker logs dockyard 2>&1 | grep "source path error"
       - name: Server log
         if: failure()
         run: docker logs dockyard | tail -100

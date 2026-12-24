@@ -14,6 +14,11 @@ export function libraryName(repo: string): string | null {
   return null
 }
 
+/** A repository as people know it: libraries by their own name. */
+export function repoLabel(repo: string): string {
+  return libraryName(repo) ?? repo
+}
+
 export type Tool = 'gradle' | 'maven' | 'npm' | 'actions'
 export type Direction = 'publish' | 'install'
 
@@ -32,6 +37,8 @@ export interface GuideContext {
   /** Maven group and npm scope to show, e.g. "bf.kgmadev" and "@kgmadev". */
   group: string
   scope: string
+  /** Public registries this server caches: guides then go through it. */
+  cached?: { maven: boolean; npm: boolean }
 }
 
 const EXPORTS = `export DOCKYARD_USER='robot+<name>'
@@ -55,10 +62,10 @@ function insecure(url: string, indent: string): string {
   return url.startsWith('http://') ? `\n${indent}isAllowInsecureProtocol = true` : ''
 }
 
-function gradleRepository(url: string, indent: string): string {
+function gradleRepository(url: string, indent: string, path = 'maven'): string {
   return [
     `maven {`,
-    `    url = uri("${url}/maven")${insecure(url, `${indent}    `)}`,
+    `    url = uri("${url}/${path}")${insecure(url, `${indent}    `)}`,
     `    credentials {`,
     `        username = System.getenv("DOCKYARD_USER")`,
     `        password = System.getenv("DOCKYARD_TOKEN")`,
@@ -67,9 +74,13 @@ function gradleRepository(url: string, indent: string): string {
   ].join(`\n${indent}`)
 }
 
-function npmrc({ url, scope }: GuideContext): string {
-  return `${scope}:registry=${url}/npm/
-${url.replace(/^https?:/, '')}/npm/:_auth=\${DOCKYARD_NPM_AUTH}`
+function npmrc({ url, scope, cached }: GuideContext): string {
+  const host = url.replace(/^https?:/, '')
+  const publicLibraries = cached?.npm ? `registry=${url}/cache/npm/
+${host}/cache/npm/:_auth=\${DOCKYARD_NPM_AUTH}
+` : ''
+  return `${publicLibraries}${scope}:registry=${url}/npm/
+${host}/npm/:_auth=\${DOCKYARD_NPM_AUTH}`
 }
 
 export function guideSteps(tool: Tool, direction: Direction, ctx: GuideContext): Step[] {
@@ -77,7 +88,7 @@ export function guideSteps(tool: Tool, direction: Direction, ctx: GuideContext):
   const credentials: Step = { id: 'credentials', code: EXPORTS, shell: true }
   const npmSetup: Step[] = [
     { id: 'npmCredentials', code: NPM_AUTH, shell: true },
-    { id: 'configure', file: '.npmrc', code: npmrc(ctx) },
+    { id: 'configure', file: '.npmrc', code: npmrc(direction === 'install' ? ctx : { ...ctx, cached: undefined }) },
   ]
   switch (tool) {
     case 'gradle':
@@ -110,7 +121,7 @@ publishing {
               id: 'dependency',
               file: 'build.gradle.kts',
               code: `repositories {
-    mavenCentral()
+    ${ctx.cached?.maven ? gradleRepository(url, '    ', 'cache/maven') : 'mavenCentral()'}
     exclusiveContent {
         forRepository {
             ${gradleRepository(url, '            ')}

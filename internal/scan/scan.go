@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"dockyard/internal/events"
+	"dockyard/internal/reference"
 	"dockyard/internal/store"
 )
 
@@ -25,7 +26,10 @@ type Config struct {
 	// RegistryToken, when set, mints the credential trivy pulls with: a
 	// token for repo alone, pull only, valid for ttl. Nil when the registry
 	// trivy pulls from needs none from Dockyard (V2 auth off, proxy mode).
-	RegistryToken  func(repo string, ttl time.Duration) (string, error)
+	RegistryToken func(repo string, ttl time.Duration) (string, error)
+	// LibraryManifest reads what a library declares; nil when libraries are off.
+	LibraryManifest LibraryManifest
+
 	Insecure       bool          // pass --insecure to trivy (plain HTTP / self-signed local pulls)
 	Offline        bool          // TRIVY_OFFLINE — never download the DBs, scan with the seeded/cached ones
 	Timeout        time.Duration // per-scan subprocess timeout
@@ -68,6 +72,14 @@ func NewDispatcher(st *store.Store, cfg Config) *Dispatcher {
 	}
 	if cfg.DedupWindow <= 0 {
 		cfg.DedupWindow = time.Hour
+	}
+	// Trivy resolves its temporary files against another directory than ours:
+	// with a relative one, such as the default ./data/registry gives, its
+	// databases never got refreshed.
+	if cfg.TrivyCacheDir != "" {
+		if abs, err := filepath.Abs(cfg.TrivyCacheDir); err == nil {
+			cfg.TrivyCacheDir = abs
+		}
 	}
 	d := &Dispatcher{
 		store:    st,
@@ -238,7 +250,14 @@ func (d *Dispatcher) execute(sc *store.ScanResult) error {
 	ctx, cancel := context.WithTimeout(context.Background(), d.cfg.Timeout)
 	defer cancel()
 
-	report, err := d.scanImage(ctx, sc)
+	var report []byte
+	var note string
+	var err error
+	if reference.IsPackageRepo(sc.Name) {
+		report, note, err = d.scanLibrary(ctx, sc.Name, sc.Reference)
+	} else {
+		report, err = d.scanImage(ctx, sc)
+	}
 	if err != nil {
 		return err
 	}
@@ -262,6 +281,11 @@ func (d *Dispatcher) execute(sc *store.ScanResult) error {
 	reportGz, err := gzipCompress(report)
 	if err != nil {
 		return fmt.Errorf("scan: compress report: %w", err)
+	}
+	if note != "" {
+		if err := d.store.SetScanNote(sc.ID, note); err != nil {
+			return err
+		}
 	}
 	return d.store.MarkScanSucceeded(sc.ID, counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown, reportGz, version)
 }

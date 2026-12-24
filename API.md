@@ -49,7 +49,7 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 | `PUT` | `/api/admin/users/:username` | Update role/patterns/password (admin) |
 | `DELETE` | `/api/admin/users/:username` | Delete user (admin, last admin and self-deletion refused) |
 | `GET` | `/api/admin/robots` | List robot accounts (admin) |
-| `POST` | `/api/admin/robots` | Create a robot `{name, description, role, repo_patterns, expires_in_days}` — registry-only credentials `robot+<name>`, secret returned once (admin) |
+| `POST` | `/api/admin/robots` | Create a robot `{name, description, role, repo_patterns, expires_in_days}` — registry-only credentials `robot+<name>`, secret returned once. With `identity: {issuer, audience, claims}` it has no secret and is opened by that issuer's tokens (admin) |
 | `POST` | `/api/admin/robots/:id/secret` | Rotate a robot's secret `{expires_in_days}` (admin) |
 | `DELETE` | `/api/admin/robots/:id` | Delete a robot; its registry tokens stop working at once (admin) |
 | `GET` | `/api/admin/sessions` | List all active sessions (admin) |
@@ -114,6 +114,9 @@ curl -fsSL -H "Authorization: Bearer $TOKEN" -OJ \
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` / `POST` | `/api/admin/tag-rules` | List / create immutable-tag rules `{repo_pattern, tag_pattern}` (admin) |
+| `DELETE` | `/api/admin/tag-rules/:id` | Delete an immutable-tag rule (admin) |
+| `GET` / `POST` | `/api/admin/backups` | List database backups / back up now (admin) |
 | `GET` | `/api/admin/signing` | Cosign enforcement status and loaded public keys (admin) |
 | `GET` / `POST` | `/api/admin/signing/policies` | List / create signed-push policies `{repo_pattern, required}` (admin) |
 | `DELETE` | `/api/admin/signing/policies/:id` | Delete a signing policy (admin) |

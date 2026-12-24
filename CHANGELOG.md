@@ -21,6 +21,11 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 - Maven and npm libraries next to the images, with a page in the console, publish and install guides, and a GitHub Action. Off by default. See [LIBRARIES.md](./LIBRARIES.md).
 - Registry API: interrupted pulls and pushes resume, lists are paginated, layers are shared between repositories, and `/v2/<name>/referrers/<digest>` lists signatures, SBOMs and attestations. The OCI conformance suite runs in CI.
+- Robot accounts without a secret, opened by GitHub Actions, Thil Gate or any OpenID Connect issuer.
+- Immutable tags: a protected tag can no longer be moved to another image.
+- Nightly backup of the database to S3, with a restore command and an automatic restore on an empty volume.
+- A cache of Maven Central and npmjs, at addresses separate from the private libraries.
+- Vulnerability scans of the dependencies of Maven and npm libraries.
 - Released images, charts and CLI checksums are signed. Images carry an SBOM and their build provenance. See [SECURITY.md](./SECURITY.md).
 - Nightly clean-up of old scans, Trivy's layer cache and finished deliveries.
 
@@ -33,4 +38,5 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 ### Fixed
 
 - Deleting the repository `team` also deleted `team/app`.
+- Trivy's databases were never refreshed when `REGISTRY_STORAGE_PATH` was left at its default.
 - Deleting a multi-arch image deleted platforms that had a tag of their own.

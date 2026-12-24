@@ -17,7 +17,7 @@ import (
 // large layer keeps appending, which keeps its session fresh.
 const staleUploadAge = 24 * time.Hour
 
-// scheduleMaintenance runs, every day at midnight UTC: retention, garbage
+// scheduleMaintenance runs, every day at midnight UTC: the backup, retention, garbage
 // collection, the stale-upload purge, then the cleanup of scans and
 // deliveries. In that order: the blobs retention orphans are candidates for
 // the collection (subject to its grace period), and the scans of the images
@@ -30,6 +30,7 @@ func (s *Server) scheduleMaintenance(retention interface{ Run() }) {
 	go func() {
 		for {
 			time.Sleep(timeUntilMidnightUTC())
+			s.runBackup() // first: what follows deletes things
 			if collectable {
 				retention.Run()
 				runGC(s.backend, s.events, s.gcGracePeriod)
@@ -63,6 +64,13 @@ func (s *Server) cleanHistory(now time.Time) {
 		slog.Error("maintenance: delivery cleanup failed", "err", err)
 	} else if n > 0 {
 		slog.Info("maintenance: removed finished webhook and replication deliveries", "count", n)
+	}
+	if s.libraryCache != nil {
+		if freed, err := s.libraryCache.Trim(); err != nil {
+			slog.Error("maintenance: library cache cleanup failed", "err", err)
+		} else if freed > 0 {
+			slog.Info("maintenance: trimmed the cache of public libraries", "freed", gcHumanSize(freed))
+		}
 	}
 	if s.scanDispatcher == nil {
 		return

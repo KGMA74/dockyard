@@ -7,6 +7,7 @@ Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript et Type
 - [Activer](#activer)
 - [Créer les comptes](#créer-les-comptes)
 - [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [GitHub Actions](#github-actions)
+- [Mettre en cache Maven Central et npmjs](#mettre-en-cache-maven-central-et-npmjs)
 - [Les règles à connaître](#les-règles-à-connaître)
 - [Quand ça ne marche pas](#quand-ça-ne-marche-pas)
 - [Exploitation](#exploitation)
@@ -187,14 +188,69 @@ jobs:
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
 
+### Sans secret
+
+Créez le robot avec *Connexion : GitHub Actions, sans secret* et indiquez votre dépôt GitHub. GitHub signe alors un jeton à chaque exécution : rien à stocker, rien à renouveler.
+
+```yaml
+    permissions: { contents: read, id-token: write }
+    steps:
+      # …
+      - uses: KGMA74/dockyard/.github/actions/publish@main
+        with:
+          format: gradle
+          username: robot+ci-libraries
+          audience: https://registry.example.com   # comme sur le robot
+```
+
+Limitez-le à `refs/tags/v*` si seuls les tags de version doivent publier. Un agent ou un service qui a un compte chez Thil Gate, ou chez tout fournisseur OpenID Connect, fait de même : son jeton d'accès sert de mot de passe au robot. Le jeton doit contenir l'audience du robot : dans Keycloak, ajoutez un mapper *audience* au client.
+
 | Entrée | |
 |---|---|
 | `format` | `gradle`, `maven` ou `npm` |
-| `username`, `token` | Le compte robot |
+| `username`, `token` | Le compte robot, et son secret s'il en a un |
+| `audience` | Sans `token`, l'audience indiquée sur le robot |
 | `path` | Dossier du projet, `.` par défaut |
 | `npm-tag` | dist-tag npm ; par défaut `latest`, ou `next` pour une pré-version |
 
 Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`.
+
+## Mettre en cache Maven Central et npmjs
+
+```env
+PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2
+PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org
+```
+
+Dockyard sert alors aussi les librairies publiques, depuis un cache sur son volume. Les builds vont plus vite, et ce qui a déjà été téléchargé reste disponible quand le registre public tombe. Utilisez ces adresses à la place des adresses publiques :
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://registry.example.com/cache/maven")   // à la place de mavenCentral()
+        credentials { username = System.getenv("DOCKYARD_USER"); password = System.getenv("DOCKYARD_TOKEN") }
+    }
+}
+```
+
+```ini
+# .npmrc
+registry=https://registry.example.com/cache/npm/
+//registry.example.com/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}
+```
+
+Les librairies publiques et privées gardent volontairement des adresses séparées : quelqu'un qui publie un paquet public sous le nom d'une de vos librairies ne peut pas le faire entrer dans vos builds. Le cache refuse aussi toute librairie, et tout scope npm, publiés ici. N'importe quel compte peut le lire.
+
+Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé.
+
+## Scanner les dépendances
+
+Avec `SCAN_ENABLED=true`, un administrateur peut scanner une version depuis la page de la librairie, et le *scan au push* de la page *Sécurité* couvre les nouvelles versions. Les résultats rejoignent ceux des images sur la page *Vulnérabilités*.
+
+- **Maven, Gradle** : les dépendances déclarées dans le POM et celles qu'elles entraînent. Trivy lit leurs POM sur Maven Central ; avec `TRIVY_OFFLINE=true`, seules celles qui sont déclarées sont vérifiées. C'est aussi le cas, et le scan est marqué *Partiel*, quand Maven Central limite les requêtes.
+- **npm** : la version la plus basse que chaque plage de `package.json` accepte. `^4.17.0` est signalé si 4.17.0 est vulnérable, car le paquet permet de la garder : relevez la plage.
+
+Le code de la librairie elle-même n'est pas analysé, et une librairie vulnérable n'est jamais bloquée. La règle qui bloque les pulls vaut pour les images.
 
 ## Les règles à connaître
 

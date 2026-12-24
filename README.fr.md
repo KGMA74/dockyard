@@ -10,11 +10,11 @@
 
 **Dockyard est un registre d'artefacts auto-hébergé.** Il range, protège et distribue ce que vos équipes construisent : images Docker, librairies Maven et paquets npm.
 
-Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur qui le tire : qui peut publier et lire, et qui est prévenu. Les images ont en plus le scan de vulnérabilités, la vérification des signatures, la rétention et la réplication. Les mêmes comptes, le même stockage et la même console, dans un seul binaire Go, sans base de données à installer.
+Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur qui le tire : qui peut publier et lire, et qui est prévenu. Le scan de vulnérabilités couvre les images et les dépendances des librairies. Les images ont en plus la vérification des signatures, la rétention et la réplication. Les mêmes comptes, le même stockage et la même console, dans un seul binaire Go, sans base de données à installer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-fr-dark.png">
-  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts et de tags, stockage, blobs, dépôts poussés récemment, état du registre, commandes docker prêtes à copier et activité récente">
+  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts, de tags et de blobs, stockage, images poussées récemment, dernières librairies, état du registre">
 </picture>
 
 ## Ce qu'il fait
@@ -22,10 +22,10 @@ Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur 
 | | |
 |---|---|
 | **Images Docker** | L'API de registre OCI, vérifiée par sa suite de conformité officielle : `docker push` et `pull` qui reprennent après une coupure, multi-arch, comparaison de tags, contenu des couches, export et import |
-| **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images. [Guide](./LIBRARIES.fr.md) |
-| **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push. Le conteneur ne tourne jamais en root, et [les releases sont signées](./SECURITY.md) |
-| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
-| **Entretien** | Règles de rétention, garbage collection, quotas et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
+| **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images, et un cache de Maven Central et npmjs. [Guide](./LIBRARIES.fr.md) |
+| **Sécurité** | Scans Trivy des images et des dépendances des librairies, à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push. Le conteneur ne tourne jamais en root, et [les releases sont signées](./SECURITY.md) |
+| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots pour la CI et les agents, avec un secret qui expire ou sans secret (jetons GitHub Actions et Thil Gate), SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
+| **Entretien** | Règles de rétention, garbage collection, quotas, tags non modifiables, sauvegarde de la base sur S3 et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
 | **Intégrations** | Webhooks (Slack, Discord, JSON signé), réplication vers d'autres registres, métriques Prometheus, traces OpenTelemetry |
 | **Console** | En direct, en français et en anglais, claire ou sombre, avec des commandes et des fichiers à copier qui contiennent déjà l'adresse de votre registre |
 

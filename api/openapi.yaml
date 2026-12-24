@@ -296,6 +296,9 @@ paths:
                   type: array
                   items: { type: string }
                 expires_in_days: { type: integer, minimum: 0, maximum: 3650, description: "0 = never expires" }
+                identity:
+                  allOf: [{ $ref: "#/components/schemas/RobotIdentity" }]
+                  description: Creates a robot without a secret, opened by tokens of this issuer.
       responses:
         "201":
           description: Created robot, with its secret
@@ -812,12 +815,19 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [enabled, public_url, packages, total]
+                required: [enabled, public_url, packages, total, cached]
                 properties:
                   enabled: { type: boolean }
                   public_url:
                     type: string
                     description: Address build tools use (PACKAGES_PUBLIC_URL).
+                  cached:
+                    type: object
+                    description: Public registries served from a cache at /cache/maven and /cache/npm.
+                    required: [maven, npm]
+                    properties:
+                      maven: { type: boolean }
+                      npm: { type: boolean }
                   packages:
                     type: array
                     items: { $ref: "#/components/schemas/Library" }
@@ -1372,6 +1382,92 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/admin/tag-rules:
+    get:
+      tags: [signing]
+      summary: List immutable-tag rules (admin only)
+      responses:
+        "200":
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rules:
+                    type: array
+                    items: { $ref: "#/components/schemas/TagRule" }
+                  count: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [signing]
+      summary: Make the tags matching a pattern immutable (admin only)
+      description: >
+        A push that would move a matching tag to another image is answered with 409. Pushing the
+        same image again passes. Signatures and other artifact tags are not concerned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repo_pattern, tag_pattern]
+              properties:
+                repo_pattern: { type: string, description: "Repository name, * as wildcard" }
+                tag_pattern: { type: string, description: "Tag, * as wildcard, e.g. v*" }
+      responses:
+        "201":
+          description: The rule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/tag-rules/{id}:
+    delete:
+      tags: [signing]
+      summary: Delete an immutable-tag rule (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/admin/backups:
+    get:
+      tags: [storage]
+      summary: List database backups, newest first (admin only)
+      responses:
+        "200":
+          description: Backups, and whether the last run failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  location: { type: string, description: "endpoint/bucket/prefix" }
+                  keep: { type: integer }
+                  last_error: { type: string }
+                  backups:
+                    type: array
+                    items: { $ref: "#/components/schemas/Backup" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [storage]
+      summary: Back the database up now (admin only)
+      responses:
+        "201":
+          description: The new backup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { description: The bucket refused the backup }
+
   /api/admin/quotas:
     get:
       tags: [quota]
@@ -1698,13 +1794,29 @@ components:
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time, nullable: true }
         last_used_at: { type: string, format: date-time, nullable: true }
+        identity:
+          type: object
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/RobotIdentity" }]
+
+    RobotIdentity:
+      type: object
+      description: Whose OpenID Connect tokens open the robot account. They are given as the password.
+      required: [issuer, audience, claims]
+      properties:
+        issuer: { type: string, description: "https://token.actions.githubusercontent.com, or a Keycloak realm" }
+        audience: { type: string, description: "The aud the token must be made for" }
+        claims:
+          type: object
+          description: Claims the token must carry, all of them. A value may use * but not start with it.
+          additionalProperties: { type: string }
 
     RobotWithSecret:
       allOf:
         - $ref: "#/components/schemas/Robot"
         - type: object
           properties:
-            secret: { type: string, description: "Shown once. Use as the password of docker login." }
+            secret: { type: string, description: "Absent for a robot with an identity. Shown once. Use as the password of docker login." }
 
     Session:
       type: object
@@ -1998,6 +2110,23 @@ components:
         enabled: { type: boolean }
         created_at: { type: string, format: date-time }
 
+    TagRule:
+      type: object
+      required: [id, repo_pattern, tag_pattern, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        repo_pattern: { type: string }
+        tag_pattern: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Backup:
+      type: object
+      required: [name, size_bytes, created_at]
+      properties:
+        name: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+
     SigningPolicy:
       type: object
       properties:
@@ -2049,7 +2178,7 @@ components:
         medium_count: { type: integer }
         low_count: { type: integer }
         unknown_count: { type: integer }
-        error: { type: string }
+        error: { type: string, description: "Why it failed; on a success, what it could not cover" }
         started_at: { type: string, format: date-time, nullable: true }
         finished_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }

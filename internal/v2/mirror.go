@@ -15,6 +15,7 @@ import (
 	"dockyard/internal/registry"
 	"dockyard/internal/storage"
 	"dockyard/internal/store"
+	"dockyard/internal/tagrule"
 )
 
 // Mirror is a pull-through cache: reads are served from local storage and
@@ -51,6 +52,9 @@ func NewMirror(backend storage.Backend, hub *events.Hub, client *registry.Client
 
 // OnPull delegates to the embedded handler (pulls served from cache count too).
 func (m *Mirror) OnPull(fn func(name, reference string)) { m.inner.OnPull(fn) }
+
+// SetTagRules applies to pushes; what the upstream publishes is mirrored as is.
+func (m *Mirror) SetTagRules(rules *tagrule.Rules) { m.inner.SetTagRules(rules) }
 
 // Stats reports cache hits and misses since boot.
 func (m *Mirror) Stats() (hits, misses uint64) {

@@ -575,6 +575,8 @@ export interface paths {
                         repo_patterns?: string[];
                         /** @description 0 = never expires */
                         expires_in_days?: number;
+                        /** @description Creates a robot without a secret, opened by tokens of this issuer. */
+                        identity?: components["schemas"]["RobotIdentity"];
                     };
                 };
             };
@@ -1685,6 +1687,11 @@ export interface paths {
                             enabled: boolean;
                             /** @description Address build tools use (PACKAGES_PUBLIC_URL). */
                             public_url: string;
+                            /** @description Public registries served from a cache at /cache/maven and /cache/npm. */
+                            cached: {
+                                maven: boolean;
+                                npm: boolean;
+                            };
                             packages: components["schemas"]["Library"][];
                             total: number;
                         };
@@ -2805,6 +2812,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tag-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable-tag rules (admin only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rules */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rules?: components["schemas"]["TagRule"][];
+                            count?: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Make the tags matching a pattern immutable (admin only)
+         * @description A push that would move a matching tag to another image is answered with 409. Pushing the same image again passes. Signatures and other artifact tags are not concerned.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Repository name, * as wildcard */
+                        repo_pattern: string;
+                        /** @description Tag, * as wildcard, e.g. v* */
+                        tag_pattern: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The rule */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TagRule"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tag-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an immutable-tag rule (admin only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Message"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List database backups, newest first (admin only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Backups, and whether the last run failed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            enabled?: boolean;
+                            /** @description endpoint/bucket/prefix */
+                            location?: string;
+                            keep?: number;
+                            last_error?: string;
+                            backups?: components["schemas"]["Backup"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Back the database up now (admin only) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new backup */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Backup"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description The bucket refused the backup */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/quotas": {
         parameters: {
             query?: never;
@@ -3381,9 +3567,21 @@ export interface components {
             expires_at?: string | null;
             /** Format: date-time */
             last_used_at?: string | null;
+            identity?: components["schemas"]["RobotIdentity"] | null;
+        };
+        /** @description Whose OpenID Connect tokens open the robot account. They are given as the password. */
+        RobotIdentity: {
+            /** @description https://token.actions.githubusercontent.com, or a Keycloak realm */
+            issuer: string;
+            /** @description The aud the token must be made for */
+            audience: string;
+            /** @description Claims the token must carry, all of them. A value may use * but not start with it. */
+            claims: {
+                [key: string]: string;
+            };
         };
         RobotWithSecret: components["schemas"]["Robot"] & {
-            /** @description Shown once. Use as the password of docker login. */
+            /** @description Absent for a robot with an identity. Shown once. Use as the password of docker login. */
             secret?: string;
         };
         Session: {
@@ -3642,6 +3840,21 @@ export interface components {
             /** Format: date-time */
             created_at?: string;
         };
+        TagRule: {
+            /** Format: int64 */
+            id: number;
+            repo_pattern: string;
+            tag_pattern: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Backup: {
+            name: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+        };
         SigningPolicy: {
             id?: number;
             repo_pattern?: string;
@@ -3691,6 +3904,7 @@ export interface components {
             medium_count?: number;
             low_count?: number;
             unknown_count?: number;
+            /** @description Why it failed; on a success, what it could not cover */
             error?: string;
             /** Format: date-time */
             started_at?: string | null;

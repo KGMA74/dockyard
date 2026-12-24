@@ -86,8 +86,10 @@ export function libraryHref(repo: string): string {
   return '/libraries/' + repo.replace(/^pkg\//, '').split('/').map(encodeURIComponent).join('/')
 }
 
-/** URL of a repository page, optionally opening one tag's detail panel. */
+/** URL of a repository page, optionally opening one tag's detail panel; a
+ *  library's own page when the repository holds one. */
 export function repoHref(repo: string, tag?: string): string {
+  if (/^pkg\/(maven|npm)\//.test(repo)) return libraryHref(repo)
   // Repository names only contain [A-Za-z0-9._/-]; encode each segment anyway
   // so an unexpected character can never change the route.
   const path = '/images/' + repo.split('/').map(encodeURIComponent).join('/')

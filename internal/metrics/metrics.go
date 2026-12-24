@@ -145,6 +145,8 @@ func PathClass(p string) string {
 		default:
 			return "/v2/other"
 		}
+	case strings.HasPrefix(p, "/cache/"):
+		return "/cache/{path}"
 	case strings.HasPrefix(p, "/maven/"):
 		return "/maven/{path}"
 	case strings.HasPrefix(p, "/npm/"):

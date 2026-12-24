@@ -11,6 +11,7 @@ import (
 	"dockyard/internal/admin"
 	"dockyard/internal/audit"
 	"dockyard/internal/auth"
+	"dockyard/internal/backup"
 	"dockyard/internal/cosign"
 	"dockyard/internal/export"
 	"dockyard/internal/metrics"
@@ -21,7 +22,9 @@ import (
 	"dockyard/internal/retention"
 	"dockyard/internal/scan"
 	"dockyard/internal/store"
+	"dockyard/internal/tagrule"
 	uiassets "dockyard/internal/ui"
+	"dockyard/internal/upstream"
 	"dockyard/internal/v2"
 	"dockyard/internal/version"
 	"dockyard/internal/webhooks"
@@ -152,6 +155,12 @@ func (s *Server) RegisterRoutes() http.Handler {
 		h.OnPull(store.NewPullTracker(s.store).Record)
 		v2h = h
 	}
+	// Immutable tags. In proxy mode the upstream decides what a tag may do.
+	var tagRules *tagrule.Rules
+	if s.backend != nil {
+		tagRules = tagrule.New(s.store, s.backend)
+		v2h.(interface{ SetTagRules(*tagrule.Rules) }).SetTagRules(tagRules)
+	}
 	if s.metricsEnabled {
 		if mirror != nil {
 			metrics.SetMirrorSource(mirror.Stats)
@@ -191,17 +200,22 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}
 	var scanDispatcher *scan.Dispatcher
 	if s.scanEnabled {
+		var libraryManifest scan.LibraryManifest
+		if s.packages != nil {
+			libraryManifest = s.packages.DependencyDocument
+		}
 		scanDispatcher = scan.NewDispatcher(s.store, scan.Config{
-			TrivyBin:       s.trivyBinPath,
-			TrivyServerURL: s.trivyServerURL,
-			TrivyCacheDir:  s.trivyCacheDir,
-			RegistryURL:    fmt.Sprintf("localhost:%d", s.port),
-			RegistryToken:  s.scannerTokenSource(),
-			Insecure:       s.trivyInsecureRegistry,
-			Offline:        s.trivyOffline,
-			Timeout:        s.scanTimeout,
-			MaxReportBytes: s.scanMaxReportBytes,
-			DedupWindow:    s.scanDedupWindow,
+			LibraryManifest: libraryManifest,
+			TrivyBin:        s.trivyBinPath,
+			TrivyServerURL:  s.trivyServerURL,
+			TrivyCacheDir:   s.trivyCacheDir,
+			RegistryURL:     fmt.Sprintf("localhost:%d", s.port),
+			RegistryToken:   s.scannerTokenSource(),
+			Insecure:        s.trivyInsecureRegistry,
+			Offline:         s.trivyOffline,
+			Timeout:         s.scanTimeout,
+			MaxReportBytes:  s.scanMaxReportBytes,
+			DedupWindow:     s.scanDedupWindow,
 		})
 		scanDispatcher.SetHub(s.events)
 		s.scanDispatcher = scanDispatcher
@@ -229,9 +243,21 @@ func (s *Server) RegisterRoutes() http.Handler {
 			packages.NewHandler(s.packages, s.packagesPublicURL, s.packagesMaxBytes, auditor))
 	}
 
+	var libraryCache http.Handler
+	if s.libraryCache != nil {
+		libraryCache = s.auth.AccountMiddleware(s.libraryCache)
+	}
+
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			path := c.Request().URL.Path
+			if strings.HasPrefix(path, upstream.Prefix) {
+				if libraryCache == nil {
+					return c.JSON(http.StatusNotFound, map[string]string{"error": "public libraries are not cached on this server"})
+				}
+				libraryCache.ServeHTTP(c.Response(), c.Request())
+				return nil
+			}
 			if path == "/v2/token" {
 				// The token endpoint must stay outside the auth wrapper — it
 				// is where clients go to authenticate in the first place.
@@ -362,13 +388,21 @@ func (s *Server) RegisterRoutes() http.Handler {
 		// Repository export/import (OCI image-layout tarballs).
 		eh := export.NewHandler(s.backend)
 		eh.SetHub(s.events)
+		eh.SetTagRules(tagRules)
+		api.GET("/tag-rules", tagRules.List, auth.RequireAdmin)
+		api.POST("/tag-rules", tagRules.Create, auth.RequireAdmin)
+		api.DELETE("/tag-rules/:id", tagRules.Delete, auth.RequireAdmin)
 		api.GET("/repositories/export", eh.Export, auth.RequireAdmin)
 		api.POST("/repositories/import", eh.Import, auth.RequireAdmin, imagesOnly)
 	}
 
+	backups := backup.NewHandler(s.backups)
+	api.GET("/backups", backups.List, auth.RequireAdmin)
+	api.POST("/backups", backups.Run, auth.RequireAdmin)
+
 	// Libraries: the list answers in every configuration (it tells the
 	// console whether the feature is on).
-	lh := packages.NewAdmin(s.packages, s.packagesPublicURL)
+	lh := packages.NewAdmin(s.packages, s.packagesPublicURL, s.cachedFormats)
 	api.GET("/packages", lh.List)
 	api.GET("/packages/versions", lh.Versions, repoScoped)
 	api.DELETE("/packages/versions", lh.Delete, auth.RequireAdmin, repoScoped)

@@ -5,11 +5,12 @@ import { toast } from 'sonner'
 import { deletePackageVersion, type LibraryVersion } from '@/api'
 import { formatBytes } from '@/lib/format'
 import { installSnippet, installTools, libraryName, type InstallTool, type LibraryFormat } from '@/lib/libraries'
-import { keys, useInvalidate, usePackageVersions } from '@/lib/queries'
+import { keys, useInvalidate, usePackageVersions, useScans } from '@/lib/queries'
 import { Link, navigate } from '@/lib/router'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import DeleteModal from '@/components/DeleteModal'
+import { TagScanCell } from '@/components/RepoShortcuts'
 import {
   CodeBlock,
   CopyButton,
@@ -63,11 +64,14 @@ function VersionRow({
   selected,
   onSelect,
   onDelete,
+  scan,
 }: {
   version: LibraryVersion
   selected: boolean
   onSelect: () => void
   onDelete?: () => void
+  /** What its dependencies are known to be vulnerable to. */
+  scan?: React.ReactNode
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -101,6 +105,7 @@ function VersionRow({
               {tag}
             </StatusBadge>
           ))}
+          {scan && <span className="ml-1 shrink-0">{scan}</span>}
         </span>
         <span className="hidden w-40 truncate text-right text-xs text-muted-foreground lg:block" title={version.created_by}>
           {version.created_by}
@@ -137,6 +142,10 @@ export default function LibraryPage({ repo }: { repo: string }) {
   const versions = usePackageVersions(repo)
   const [picked, setPicked] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<LibraryVersion | null>(null)
+  // 404 when scanning is off: the column then does not exist.
+  const scans = useScans({ name: repo, limit: 200 }, { enabled: session.isAdmin, pollWhileRunning: true })
+  // Newest first: the first one found is a version's latest.
+  const scanOf = (version: string) => scans.data?.scans.find(scan => scan.reference === version)
 
   const name = libraryName(repo) ?? repo
   const list = versions.data?.versions ?? []
@@ -178,7 +187,7 @@ export default function LibraryPage({ repo }: { repo: string }) {
         <InstallPanel format={versions.data.format} name={name} version={current.version} />
       )}
 
-      <Section title={t('library.versions')} description={t('library.versionsBody')}>
+      <Section title={t('library.versions')} description={`${t('library.versionsBody')}${scans.data ? ` ${t(`library.scanBody_${versions.data?.format ?? 'maven'}`)}` : ''}`}>
         <QueryPanel query={versions}>
           {data => (
             <Panel>
@@ -189,6 +198,23 @@ export default function LibraryPage({ repo }: { repo: string }) {
                     version={version}
                     selected={version === current}
                     onSelect={() => setPicked(version.version)}
+                    scan={
+                      scans.data && (
+                        <span className="inline-flex items-center gap-1">
+                        <TagScanCell
+                          repo={repo}
+                          // A library is scanned by version: its digest changes as files arrive.
+                          tag={{ tag: version.version, digest: version.version, scan: scanOf(version.version) }}
+                          canScan
+                        />
+                        {scanOf(version.version)?.status === 'succeeded' && scanOf(version.version)?.error && (
+                          <span title={t('library.partialScanBody')}>
+                            <StatusBadge tone="warning">{t('library.partialScan')}</StatusBadge>
+                          </span>
+                        )}
+                        </span>
+                      )
+                    }
                     onDelete={session.isAdmin ? () => setToDelete(version) : undefined}
                   />
                 ))}

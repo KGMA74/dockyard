@@ -7,6 +7,7 @@ Dockyard can host your private Java, Kotlin, JavaScript and TypeScript libraries
 - [Turn it on](#turn-it-on)
 - [Create the accounts](#create-the-accounts)
 - [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [GitHub Actions](#github-actions)
+- [Cache Maven Central and npmjs](#cache-maven-central-and-npmjs)
 - [Rules worth knowing](#rules-worth-knowing)
 - [When it does not work](#when-it-does-not-work)
 - [Operations](#operations)
@@ -187,14 +188,69 @@ jobs:
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
 
+### Without a secret
+
+Create the robot with *Sign-in: GitHub Actions, no secret* and name your GitHub repository. GitHub then signs a token for each run, and there is nothing to store or renew:
+
+```yaml
+    permissions: { contents: read, id-token: write }
+    steps:
+      # …
+      - uses: KGMA74/dockyard/.github/actions/publish@main
+        with:
+          format: gradle
+          username: robot+ci-libraries
+          audience: https://registry.example.com   # as set on the robot
+```
+
+Limit it to `refs/tags/v*` if only version tags may publish. An agent or a service with an account at Thil Gate, or any OpenID Connect provider, works the same way: its access token is the password of the robot. The token must contain the robot's audience: in Keycloak, add an *audience* mapper to the client.
+
 | Input | |
 |---|---|
 | `format` | `gradle`, `maven` or `npm` |
-| `username`, `token` | The robot account |
+| `username`, `token` | The robot account, and its secret if it has one |
+| `audience` | Without a token, the audience set on the robot |
 | `path` | Project directory, `.` by default |
 | `npm-tag` | npm dist-tag; by default `latest`, or `next` for a pre-release |
 
 For Maven, the action provides the `settings.xml` when the project has none; the repository's `<id>` must then be `dockyard`.
+
+## Cache Maven Central and npmjs
+
+```env
+PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2
+PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org
+```
+
+Dockyard then serves public libraries too, from a cache on its volume. Builds get faster, and what was already downloaded stays available when the public registry is down. Use these addresses instead of the public ones:
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://registry.example.com/cache/maven")   // instead of mavenCentral()
+        credentials { username = System.getenv("DOCKYARD_USER"); password = System.getenv("DOCKYARD_TOKEN") }
+    }
+}
+```
+
+```ini
+# .npmrc
+registry=https://registry.example.com/cache/npm/
+//registry.example.com/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}
+```
+
+Public and private libraries keep separate addresses on purpose: someone who publishes a public package under the name of one of yours cannot get it into your builds. The cache also refuses any library, and any npm scope, that is published here. Any account may read it.
+
+Gradle plugins come from their own portal, which is not cached. `npm audit` is not relayed.
+
+## Scan dependencies
+
+With `SCAN_ENABLED=true`, an administrator can scan a version from the library's page, and *Security → scan on push* covers new versions. The results join those of the images on the *Vulnerabilities* page.
+
+- **Maven, Gradle**: the dependencies declared in the POM and those they bring along. Trivy reads their POMs on Maven Central; with `TRIVY_OFFLINE=true` only the declared ones are checked. The same happens, and the scan is marked *Partial*, when Maven Central limits the requests.
+- **npm**: the lowest version each range of `package.json` accepts. `^4.17.0` is reported if 4.17.0 is vulnerable, because the package lets its users keep it: raise the range.
+
+The library's own code is not analysed, and a vulnerable library is never blocked. The rule that blocks pulls applies to images.
 
 ## Rules worth knowing
 

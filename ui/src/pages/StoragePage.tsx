@@ -2,6 +2,7 @@ import { Boxes, Database, HardDrive, Layers } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '@/lib/format'
 import { useHealth, useInsights, useRepositories, useStorageStats } from '@/lib/queries'
+import BackupsSection from '@/components/BackupsSection'
 import GcSection from '@/components/GcSection'
 import InsightsSection from '@/components/InsightsSection'
 import { isUnavailable, Page, PageHeader, Unavailable } from '@/components/kit'
@@ -71,6 +72,7 @@ export default function StoragePage() {
       )}
 
       <QuotasSection />
+      <BackupsSection />
     </Page>
   )
 }

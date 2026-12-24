@@ -35,11 +35,22 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
 	if len(os.Args) > 1 {
-		if os.Args[1] != "fix-permissions" {
-			slog.Error("unknown command, only fix-permissions exists; without one the server starts", "command", os.Args[1])
+		switch os.Args[1] {
+		case "fix-permissions":
+			runFixPermissions()
+		case "restore-backup":
+			name := "latest"
+			if len(os.Args) > 2 {
+				name = os.Args[2]
+			}
+			if err := server.RestoreCommand(config.Load(), name); err != nil {
+				slog.Error("restore failed, the database was not changed", "err", err)
+				os.Exit(1)
+			}
+		default:
+			slog.Error("unknown command: use fix-permissions, restore-backup [name], or none to start the server", "command", os.Args[1])
 			os.Exit(2)
 		}
-		runFixPermissions()
 		return
 	}
 	if err := checkWritable(config.Load().StoragePath); err != nil {

@@ -20,6 +20,7 @@ import (
 	"dockyard/internal/reference"
 	"dockyard/internal/storage"
 	"dockyard/internal/store"
+	"dockyard/internal/tagrule"
 	"dockyard/internal/tracing"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -35,11 +36,15 @@ type Handler struct {
 	db      *store.Store   // used for quota enforcement; nil disables it
 
 	attached referrerCache
+	tagRules *tagrule.Rules // nil = every tag may move
 }
 
 func New(backend storage.Backend, hub *events.Hub, signing *cosign.Policy, db *store.Store) *Handler {
 	return &Handler{store: backend, hub: hub, signing: signing, db: db}
 }
+
+// SetTagRules makes the handler refuse pushes that would move an immutable tag.
+func (h *Handler) SetTagRules(rules *tagrule.Rules) { h.tagRules = rules }
 
 // OnPull registers a callback fired after each successful manifest GET — the
 // event that constitutes "a pull". The callback must not block (the pull
@@ -239,6 +244,18 @@ func (h *Handler) manifests(w http.ResponseWriter, r *http.Request, name, ref st
 				registryError(w, http.StatusForbidden, "DENIED", err.Error())
 				return
 			}
+		}
+		if !reference.IsDigest(ref) {
+			release, err := h.tagRules.Guard(name, ref, dgst)
+			if errors.Is(err, tagrule.ErrImmutable) {
+				registryError(w, http.StatusConflict, "DENIED", err.Error())
+				return
+			}
+			if err != nil {
+				registryError(w, http.StatusInternalServerError, "UNKNOWN", err.Error())
+				return
+			}
+			defer release()
 		}
 		_, end := tracing.StartSpan(r.Context(), "PutManifest", attribute.String("repository", name), attribute.String("reference", ref))
 		err = h.store.PutManifest(name, ref, dgst, body)

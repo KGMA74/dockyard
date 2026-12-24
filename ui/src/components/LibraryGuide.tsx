@@ -20,6 +20,7 @@ export default function LibraryGuide() {
   const names = (libraries.data?.packages ?? []).map(library => library.name)
   const steps = guideSteps(tool, direction, {
     url: libraries.data?.public_url || window.location.origin,
+    cached: libraries.data?.cached,
     ...exampleNames(names, session.repoPatterns),
   })
 

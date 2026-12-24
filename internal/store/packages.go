@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"strings"
 )
 
 var ErrPackageNotFound = errors.New("library version not found")
@@ -187,4 +188,17 @@ func (s *Store) ReplacePackages(files []PackageFile, tags []PackageTag) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// HasPackage tells whether a library is published here. For a scoped npm
+// package, any library of the scope counts: a scope belongs to one owner.
+func (s *Store) HasPackage(format, name string) (bool, error) {
+	query, arg := `SELECT EXISTS (SELECT 1 FROM package_files WHERE format = ? AND name = ?)`, name
+	if scope, _, scoped := strings.Cut(name, "/"); format == "npm" && scoped {
+		query = `SELECT EXISTS (SELECT 1 FROM package_files WHERE format = ? AND substr(name, 1, length(?2)) = ?2)`
+		arg = scope + "/"
+	}
+	var found bool
+	err := s.db.QueryRow(query, format, arg).Scan(&found)
+	return found, err
 }

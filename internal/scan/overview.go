@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"dockyard/internal/reference"
 	"dockyard/internal/store"
 
 	"github.com/labstack/echo/v4"
@@ -73,7 +74,8 @@ func (h *OverviewHandler) Get(c echo.Context) error {
 		images = append(images, VulnImage{
 			ScanID: sc.ID, Name: sc.Name, Reference: sc.Reference, Digest: sc.Digest, TrivyVersion: sc.TrivyVersion,
 			Critical: sc.CriticalCount, High: sc.HighCount, Medium: sc.MediumCount, Low: sc.LowCount, Unknown: sc.UnknownCount,
-			FinishedAt: sc.FinishedAt, PullBlocked: h.policy != nil && h.policy.Blocks(sc.Digest),
+			FinishedAt:  sc.FinishedAt, // Libraries are never blocked: the gate is on image pulls.
+			PullBlocked: h.policy != nil && !reference.IsPackageRepo(sc.Name) && h.policy.Blocks(sc.Digest),
 		})
 	}
 	sort.SliceStable(images, func(i, j int) bool {

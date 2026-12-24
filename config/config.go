@@ -145,6 +145,23 @@ type Config struct {
 	// Libraries: Maven and npm repositories on /maven and /npm, stored next
 	// to the images (embedded mode only).
 	PackagesEnabled bool
+	// Public registries cached at /cache/maven and /cache/npm; "" = off.
+	PackagesMavenUpstream string
+	PackagesNpmUpstream   string
+	PackagesCacheMaxMB    int
+
+	// Nightly copy of the database to S3. Each BACKUP_S3_* setting falls back
+	// to its S3_* counterpart.
+	BackupEnabled        bool
+	BackupRestoreOnEmpty bool // start from the latest backup when there is no database
+	BackupS3Endpoint     string
+	BackupS3AccessKey    string
+	BackupS3SecretKey    string
+	BackupS3Bucket       string
+	BackupS3Region       string
+	BackupS3Secure       bool
+	BackupS3Prefix       string
+	BackupKeep           int
 	// PackagesPublicURL is the address clients reach Dockyard at. npm
 	// documents carry absolute download URLs, which must not be built from
 	// the client-controlled Host header.
@@ -225,6 +242,21 @@ func Load() *Config {
 
 		RequireSignedPush:   getEnv("REQUIRE_SIGNED_PUSH", "false") == "true",
 		CosignPublicKeysDir: getEnv("COSIGN_PUBLIC_KEYS_DIR", ""),
+
+		BackupEnabled:        getEnv("BACKUP_ENABLED", "false") == "true",
+		BackupRestoreOnEmpty: getEnv("BACKUP_RESTORE_ON_EMPTY", "false") == "true",
+		BackupS3Endpoint:     getEnv("BACKUP_S3_ENDPOINT", getEnv("S3_ENDPOINT", "")),
+		BackupS3AccessKey:    getEnv("BACKUP_S3_ACCESS_KEY", getEnv("S3_ACCESS_KEY", "")),
+		BackupS3SecretKey:    getEnv("BACKUP_S3_SECRET_KEY", getEnv("S3_SECRET_KEY", "")),
+		BackupS3Bucket:       getEnv("BACKUP_S3_BUCKET", getEnv("S3_BUCKET", "dockyard-registry")),
+		BackupS3Region:       getEnv("BACKUP_S3_REGION", getEnv("S3_REGION", "us-east-1")),
+		BackupS3Secure:       getEnv("BACKUP_S3_SECURE", getEnv("S3_SECURE", "false")) == "true",
+		BackupS3Prefix:       strings.Trim(getEnv("BACKUP_S3_PREFIX", "backups"), "/") + "/",
+		BackupKeep:           getEnvInt("BACKUP_KEEP", 30),
+
+		PackagesMavenUpstream: strings.TrimRight(getEnv("PACKAGES_MAVEN_UPSTREAM", ""), "/"),
+		PackagesNpmUpstream:   strings.TrimRight(getEnv("PACKAGES_NPM_UPSTREAM", ""), "/"),
+		PackagesCacheMaxMB:    getEnvInt("PACKAGES_CACHE_MAX_MB", 5120),
 
 		PackagesEnabled:     getEnv("PACKAGES_ENABLED", "false") == "true",
 		PackagesPublicURL:   strings.TrimRight(getEnv("PACKAGES_PUBLIC_URL", ""), "/"),

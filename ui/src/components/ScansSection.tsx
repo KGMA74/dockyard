@@ -3,6 +3,7 @@ import { FileSearch, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ScanResult } from '@/api'
 import { useScans } from '@/lib/queries'
+import { repoLabel } from '@/lib/libraries'
 import { Link, repoHref } from '@/lib/router'
 import { Digest, EmptyState, Panel, QueryPanel, RowAction, Section, Timestamp } from './kit'
 import { ScanStatusBadge, SeverityCounts } from './ScanBadges'
@@ -53,7 +54,7 @@ export default function ScansSection() {
                     <TableRow key={scan.id}>
                       <TableCell className="max-w-64 px-4">
                         <Link to={repoHref(scan.name, tag)} className="block truncate font-mono text-[13px] hover:underline">
-                          {scan.name}
+                          {repoLabel(scan.name)}
                           {tag && <span className="text-muted-foreground">:{tag}</span>}
                         </Link>
                       </TableCell>

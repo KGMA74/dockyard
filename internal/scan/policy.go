@@ -191,14 +191,21 @@ func ScanOnPush(hub *events.Hub, policy *PolicyState, resolver manifestResolver,
 	queue := make(chan events.Event, 1024)
 	go func() {
 		for e := range sub {
-			if e.Type != "push" || e.Tag == "" || !policy.Get().ScanOnPush {
+			if (e.Type != "push" && e.Type != "package") || e.Tag == "" || !policy.Get().ScanOnPush {
 				continue
 			}
-			select {
-			case queue <- e:
-			default:
-				slog.Warn("scan on push: queue full, skipping", "repo", e.Name, "tag", e.Tag)
+			enqueue := func(e events.Event) {
+				select {
+				case queue <- e:
+				default:
+					slog.Warn("scan on push: queue full, skipping", "repo", e.Name, "tag", e.Tag)
+				}
 			}
+			if e.Type == "package" {
+				whenComplete(e, enqueue)
+				continue
+			}
+			enqueue(e)
 		}
 	}()
 	go func() {

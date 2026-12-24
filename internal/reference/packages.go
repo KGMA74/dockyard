@@ -40,6 +40,19 @@ func IsPackageRepo(name string) bool {
 	return false
 }
 
+// PackageRepo is the repository of a library named as people name it:
+// "bf.kgmadev:auth", "@kgmadev/auth" or "auth". PackageFromRepo is its inverse.
+func PackageRepo(name string) (string, bool) {
+	repo := "pkg/npm/plain/" + name
+	if group, artifact, maven := strings.Cut(name, ":"); maven {
+		repo = "pkg/maven/" + strings.ReplaceAll(group, ".", "/") + "/" + artifact
+	} else if scoped, ok := strings.CutPrefix(name, "@"); ok {
+		repo = "pkg/npm/scoped/" + scoped
+	}
+	_, back, ok := PackageFromRepo(repo)
+	return repo, ok && back == name
+}
+
 // PackageRoute identifies what a /maven or /npm request addresses.
 type PackageRoute int
 

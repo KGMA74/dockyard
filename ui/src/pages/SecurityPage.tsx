@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Page, PageColumns, PageHeader } from '@/components/kit'
 import ScansSection from '@/components/ScansSection'
 import SigningPoliciesSection from '@/components/SigningPoliciesSection'
+import TagRulesSection from '@/components/TagRulesSection'
 import VulnerabilityPolicySection from '@/components/VulnerabilityPolicySection'
 
 export default function SecurityPage() {
@@ -14,6 +15,7 @@ export default function SecurityPage() {
         <VulnerabilityPolicySection />
         <SigningPoliciesSection />
       </PageColumns>
+      <TagRulesSection />
       <ScansSection />
     </Page>
   )

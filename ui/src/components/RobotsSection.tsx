@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bot, KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { Bot, Fingerprint, KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -7,6 +7,7 @@ import {
   deleteRobot,
   registryHost,
   rotateRobotSecret,
+  type RobotIdentity,
   type RobotInfo,
   type RobotRole,
   type RobotWithSecret,
@@ -41,10 +42,10 @@ const DEFAULT_LIFETIME = 90
 const NAME_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/
 const SOON_MS = 7 * 24 * 3600 * 1000
 
-function LifetimeField({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+function LifetimeField({ value, onChange, hint }: { hint?: string; value: number; onChange: (days: number) => void }) {
   const { t } = useTranslation()
   return (
-    <Field label={t('robots.expires')} hint={t('robots.expiresHint')}>
+    <Field label={t('robots.expires')} hint={hint ?? t('robots.expiresHint')}>
       {ids => (
         <NativeSelect {...ids} value={value} onChange={e => onChange(Number(e.target.value))}>
           {LIFETIMES.map(days => (
@@ -58,6 +59,20 @@ function LifetimeField({ value, onChange }: { value: number; onChange: (days: nu
   )
 }
 
+const GITHUB_ISSUER = 'https://token.actions.githubusercontent.com'
+const GITHUB_REPOSITORY = /^[\w.-]+\/[\w.-]+$/
+
+type SignIn = 'secret' | 'github' | 'oidc'
+
+/** "azp=agent-deploy, groups=ci" → { azp: 'agent-deploy', groups: 'ci' } */
+function parseClaims(raw: string): Record<string, string> {
+  return Object.fromEntries(
+    splitList(raw)
+      .map(item => [item.slice(0, item.indexOf('=')).trim(), item.slice(item.indexOf('=') + 1).trim()])
+      .filter(([name, value]) => name && value),
+  )
+}
+
 function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (robot: RobotWithSecret) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
@@ -66,12 +81,28 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const [patterns, setPatterns] = useState('')
   const [lifetime, setLifetime] = useState(DEFAULT_LIFETIME)
 
+  const [signIn, setSignIn] = useState<SignIn>('secret')
+  const [audience, setAudience] = useState(window.location.origin)
+  const [repository, setRepository] = useState('')
+  const [ref, setRef] = useState('')
+  const [issuer, setIssuer] = useState('')
+  const [claims, setClaims] = useState('')
+
   const nameOk = NAME_PATTERN.test(name) && name.length <= 64
+  let identity: RobotIdentity | undefined
+  if (signIn === 'github') {
+    identity = { issuer: GITHUB_ISSUER, audience, claims: { repository: repository.trim(), ...(ref.trim() && { ref: ref.trim() }) } }
+  } else if (signIn === 'oidc') {
+    identity = { issuer: issuer.trim(), audience, claims: parseClaims(claims) }
+  }
+  const identityOk =
+    !identity ||
+    (audience.trim() !== '' && (signIn === 'github' ? GITHUB_REPOSITORY.test(repository.trim()) : issuer.trim() !== '' && Object.keys(identity.claims).length > 0))
 
   return (
     <FormDialog
       title={t('robots.new')}
-      description={t('robots.newIntro')}
+      description={t(signIn === 'secret' ? 'robots.newIntro' : 'robots.newIntroIdentity')}
       submitLabel={t('robots.create')}
       onSubmit={async () => {
         onCreated(
@@ -81,11 +112,12 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
             role,
             repo_patterns: splitList(patterns),
             expires_in_days: lifetime,
+            identity,
           }),
         )
       }}
       onClose={onClose}
-      canSubmit={nameOk}
+      canSubmit={nameOk && identityOk}
     >
       <Field label={t('robots.name')} hint={t('robots.nameHint', { username: `robot+${name || 'name'}` })}>
         {ids => (
@@ -121,8 +153,97 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <Field label={t('access.repositories')} hint={t('robots.repositoriesHint')} optional>
         {ids => <Input {...ids} value={patterns} onChange={e => setPatterns(e.target.value)} placeholder="team-a/*" className="font-mono" />}
       </Field>
-      <LifetimeField value={lifetime} onChange={setLifetime} />
+      <Field label={t('robots.signIn')} hint={t(`robots.signInHint_${signIn}`)}>
+        {ids => (
+          <NativeSelect
+            {...ids}
+            value={signIn}
+            onChange={e => {
+              const next = e.target.value as SignIn
+              setSignIn(next)
+              // Nothing to leak: the account may outlive any secret.
+              setLifetime(next === 'secret' ? DEFAULT_LIFETIME : 0)
+            }}
+          >
+            <option value="secret">{t('robots.signIn_secret')}</option>
+            <option value="github">{t('robots.signIn_github')}</option>
+            <option value="oidc">{t('robots.signIn_oidc')}</option>
+          </NativeSelect>
+        )}
+      </Field>
+      {signIn === 'github' && (
+        <>
+          <Field label={t('robots.githubRepository')}>
+            {ids => <Input {...ids} value={repository} onChange={e => setRepository(e.target.value)} placeholder="KGMA74/flowpay" className="font-mono" autoComplete="off" spellCheck={false} required />}
+          </Field>
+          <Field label={t('robots.githubRef')} hint={t('robots.githubRefHint')} optional>
+            {ids => <Input {...ids} value={ref} onChange={e => setRef(e.target.value)} placeholder="refs/tags/v*" className="font-mono" autoComplete="off" spellCheck={false} />}
+          </Field>
+        </>
+      )}
+      {signIn === 'oidc' && (
+        <>
+          <Field label={t('robots.issuer')} hint={t('robots.issuerHint')}>
+            {ids => <Input {...ids} type="url" value={issuer} onChange={e => setIssuer(e.target.value)} placeholder="https://thil.example.com/realms/main" className="font-mono" autoComplete="off" spellCheck={false} required />}
+          </Field>
+          <Field label={t('robots.claims')} hint={t('robots.claimsHint')}>
+            {ids => <Input {...ids} value={claims} onChange={e => setClaims(e.target.value)} placeholder="azp=agent-deploy" className="font-mono" autoComplete="off" spellCheck={false} required />}
+          </Field>
+        </>
+      )}
+      {signIn !== 'secret' && (
+        <Field label={t('robots.audience')} hint={t('robots.audienceHint')}>
+          {ids => <Input {...ids} value={audience} onChange={e => setAudience(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
+        </Field>
+      )}
+      <LifetimeField value={lifetime} onChange={setLifetime} hint={signIn === 'secret' ? undefined : t('robots.expiresHintIdentity')} />
     </FormDialog>
+  )
+}
+
+/** What to paste once a robot without a secret exists. */
+function IdentityDialog({ robot, identity, onClose }: { robot: RobotInfo; identity: RobotIdentity; onClose: () => void }) {
+  const { t } = useTranslation()
+  const host = registryHost()
+  const github = identity.issuer === GITHUB_ISSUER
+  const libraries = robot.repo_patterns.some(pattern => pattern.startsWith('pkg/'))
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent className="min-w-0 sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t('robots.identityTitle', { name: robot.name })}</DialogTitle>
+          <DialogDescription>{t(github ? 'robots.identityGithub' : 'robots.identityOidc', { username: robot.username })}</DialogDescription>
+        </DialogHeader>
+        <div className="min-w-0 space-y-4 text-sm">
+          {github ? (
+            <CodeBlock>
+              {libraries
+                ? `permissions: { contents: read, id-token: write }
+steps:
+  - uses: actions/checkout@v4
+  - uses: KGMA74/dockyard/.github/actions/publish@main
+    with:
+      format: gradle   # or maven, npm
+      username: ${robot.username}
+      audience: ${identity.audience}`
+                : `permissions: { contents: read, id-token: write }
+steps:
+  - run: |
+      curl -sSf --get --data-urlencode "audience=${identity.audience}" \\
+        -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \\
+        | jq -r .value | docker login ${host} -u '${robot.username}' --password-stdin`}
+            </CodeBlock>
+          ) : (
+            <CodeBlock shell>{`TOKEN=$(curl -sSf ${identity.issuer.replace(/\/$/, '')}/protocol/openid-connect/token \\
+  -d grant_type=client_credentials -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" | jq -r .access_token)
+echo "$TOKEN" | docker login ${host} -u '${robot.username}' --password-stdin`}</CodeBlock>
+          )}
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>{t('common.close')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -144,7 +265,7 @@ function RotateDialog({ robot, onClose, onRotated }: { robot: RobotInfo; onClose
 
 /** Shown once, right after creation or rotation: the only time the secret
  *  exists outside the CI system it is pasted into. */
-function SecretDialog({ robot, onClose }: { robot: RobotWithSecret; onClose: () => void }) {
+function SecretDialog({ robot, secret, onClose }: { robot: RobotInfo; secret: string; onClose: () => void }) {
   const { t } = useTranslation()
   const host = registryHost()
   return (
@@ -170,15 +291,15 @@ function SecretDialog({ robot, onClose }: { robot: RobotWithSecret; onClose: () 
             <div className="flex items-center justify-between gap-3 px-3 py-2">
               <dt className="text-muted-foreground">{t('robots.secret')}</dt>
               <dd className="flex min-w-0 items-center gap-1">
-                <code className="truncate text-xs">{robot.secret}</code>
-                <CopyButton value={robot.secret} label={t('robots.copySecret')} />
+                <code className="truncate text-xs">{secret}</code>
+                <CopyButton value={secret} label={t('robots.copySecret')} />
               </dd>
             </div>
           </dl>
           {robot.repo_patterns.some(pattern => pattern.startsWith('pkg/')) && (
             <div className="space-y-1.5">
               <p className="text-xs font-medium">{t('robots.useForLibraries')}</p>
-              <CodeBlock shell>{`export DOCKYARD_USER='${robot.username}'\nexport DOCKYARD_TOKEN='${robot.secret}'`}</CodeBlock>
+              <CodeBlock shell>{`export DOCKYARD_USER='${robot.username}'\nexport DOCKYARD_TOKEN='${secret}'`}</CodeBlock>
             </div>
           )}
           <div className="space-y-1.5">
@@ -268,6 +389,13 @@ export default function RobotsSection() {
                         <Bot className="size-4 shrink-0 text-muted-foreground" />
                         <span className="min-w-0">
                           <code className="block truncate text-xs font-medium">{robot.username}</code>
+                          {robot.identity && (
+                            <span className="block truncate text-xs text-muted-foreground" title={robot.identity.issuer}>
+                              {Object.entries(robot.identity.claims)
+                                .map(([claim, value]) => `${claim}=${value}`)
+                                .join(', ')}
+                            </span>
+                          )}
                           {robot.description && (
                             <span className="block truncate text-xs text-muted-foreground" title={robot.description}>
                               {robot.description}
@@ -304,9 +432,15 @@ export default function RobotsSection() {
                     </TableCell>
                     <TableCell className="px-4">
                       <span className="flex justify-end">
-                        <RowAction label={t('robots.rotateNamed', { name: robot.name })} onClick={() => setRotating(robot)}>
-                          <KeyRound />
-                        </RowAction>
+                        {robot.identity ? (
+                          <RowAction label={t('robots.identityNamed', { name: robot.name })} onClick={() => setRevealed(robot)}>
+                            <Fingerprint />
+                          </RowAction>
+                        ) : (
+                          <RowAction label={t('robots.rotateNamed', { name: robot.name })} onClick={() => setRotating(robot)}>
+                            <KeyRound />
+                          </RowAction>
+                        )}
                         <RowAction label={t('robots.deleteNamed', { name: robot.name })} onClick={() => setDeleting(robot)} destructive>
                           <Trash2 />
                         </RowAction>
@@ -322,7 +456,8 @@ export default function RobotsSection() {
 
       {creating && <CreateRobotDialog onClose={() => setCreating(false)} onCreated={reveal} />}
       {rotating && <RotateDialog robot={rotating} onClose={() => setRotating(null)} onRotated={reveal} />}
-      {revealed && <SecretDialog robot={revealed} onClose={() => setRevealed(null)} />}
+      {revealed?.secret && <SecretDialog robot={revealed} secret={revealed.secret} onClose={() => setRevealed(null)} />}
+      {revealed?.identity && <IdentityDialog robot={revealed} identity={revealed.identity} onClose={() => setRevealed(null)} />}
       {deleting && (
         <ConfirmDialog
           title={t('robots.deleteTitle', { name: deleting.name })}

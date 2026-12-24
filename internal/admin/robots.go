@@ -29,7 +29,7 @@ const maxRobotLifetime = 3650
 type robotWithSecret struct {
 	*store.Robot
 	Username string `json:"username"`
-	Secret   string `json:"secret"`
+	Secret   string `json:"secret,omitempty"`
 }
 
 type robotView struct {
@@ -72,6 +72,8 @@ func (h *RobotsHandler) Create(c echo.Context) error {
 		Role          string   `json:"role"`
 		RepoPatterns  []string `json:"repo_patterns"`
 		ExpiresInDays int      `json:"expires_in_days"`
+		// Identity asks for a robot without a secret.
+		Identity *store.RobotIdentity `json:"identity"`
 	}
 	if err := c.Bind(&body); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
@@ -87,6 +89,11 @@ func (h *RobotsHandler) Create(c echo.Context) error {
 	}
 	if msg := patternsProblem(body.RepoPatterns); msg != "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
+	}
+	if body.Identity != nil {
+		if err := auth.CheckIdentity(body.Identity); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
 	}
 	expiresAt, msg := expiry(body.ExpiresInDays)
 	if msg != "" {
@@ -107,6 +114,14 @@ func (h *RobotsHandler) Create(c echo.Context) error {
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, err500(err))
 	}
+	if body.Identity != nil {
+		// Its secret was never shown to anyone, and stops existing here.
+		if err := h.store.SetRobotIdentity(r.ID, *body.Identity); err != nil {
+			_ = h.store.DeleteRobot(r.ID)
+			return c.JSON(http.StatusInternalServerError, err500(err))
+		}
+		r.Identity, secret = body.Identity, ""
+	}
 	return c.JSON(http.StatusCreated, robotWithSecret{Robot: r, Username: auth.RobotPrefix + r.Name, Secret: secret})
 }
 
@@ -126,6 +141,11 @@ func (h *RobotsHandler) Rotate(c echo.Context) error {
 	expiresAt, msg := expiry(body.ExpiresInDays)
 	if msg != "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
+	}
+	if r, err := h.store.RobotByID(id); err != nil {
+		return robotError(c, err)
+	} else if r.Identity != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "this robot has no secret: it signs in with tokens of " + r.Identity.Issuer})
 	}
 	secret, hash, err := auth.NewRobotSecret()
 	if err != nil {

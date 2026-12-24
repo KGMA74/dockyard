@@ -11,6 +11,7 @@ import (
 
 	"dockyard/internal/audit"
 	"dockyard/internal/auth"
+	"dockyard/internal/reference"
 	"dockyard/internal/registry"
 	"dockyard/internal/store"
 
@@ -54,6 +55,10 @@ func (h *Handler) Trigger(c echo.Context) error {
 	}
 	if err := c.Bind(&body); err != nil || body.Name == "" || body.Reference == "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "name and reference are required"})
+	}
+
+	if reference.IsPackageRepo(body.Name) && reference.IsDigest(body.Reference) {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "a library is scanned by version, not by digest"})
 	}
 
 	_, digest, err := h.resolver.GetManifest(body.Name, body.Reference)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"dockyard/internal/storage"
+	"dockyard/internal/tagrule"
 )
 
 const refNameAnnotation = "org.opencontainers.image.ref.name"
@@ -212,7 +213,7 @@ func Export(w io.Writer, backend storage.Backend, name string) error {
 // Import restores an OCI image-layout tar into the repository. Blobs stream
 // straight into storage (hash-verified by PutBlob); manifests are small and
 // buffered so index.json can be resolved regardless of entry order.
-func Import(r io.Reader, backend storage.Backend, name string) (tagsImported int, err error) {
+func Import(r io.Reader, backend storage.Backend, name string, rules *tagrule.Rules) (tagsImported int, err error) {
 	tr := tar.NewReader(r)
 
 	const smallBlobLimit = 4 << 20 // manifests/configs; layers stream to storage
@@ -283,6 +284,16 @@ func Import(r io.Reader, backend storage.Backend, name string) (tagsImported int
 		return nil
 	}
 
+	for _, desc := range index.Manifests {
+		// All of them before writing any: a refused archive changes nothing.
+		if tag := desc.Annotations[refNameAnnotation]; tag != "" {
+			release, err := rules.Guard(name, tag, desc.Digest)
+			if err != nil {
+				return 0, fmt.Errorf("%s: %w", tag, err)
+			}
+			release()
+		}
+	}
 	for _, desc := range index.Manifests {
 		ref := desc.Annotations[refNameAnnotation]
 		if ref == "" {

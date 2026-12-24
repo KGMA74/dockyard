@@ -1,3 +1,4 @@
+import { repoLabel } from '@/lib/libraries'
 import type { components } from './generated/api'
 import i18n from './i18n'
 
@@ -111,7 +112,7 @@ export interface RegistryEvent {
 // shared between the push/completion toasts and the notification bell so
 // the wording stays consistent.
 export function formatEventMessage(event: RegistryEvent): string {
-  const ref = event.name + (event.tag ? `:${event.tag}` : '')
+  const ref = repoLabel(event.name) + (event.tag ? `:${event.tag}` : '')
   switch (event.type) {
     case 'push':
       return i18n.t('events.push', { ref })
@@ -404,6 +405,8 @@ export async function getPackages(): Promise<{
   enabled: boolean
   /** Address build tools use; differs from this page's behind some proxies. */
   public_url: string
+  /** Public registries cached at /cache/maven and /cache/npm. */
+  cached: { maven: boolean; npm: boolean }
   packages: Library[]
   total: number
 }> {
@@ -663,6 +666,47 @@ export async function deleteUser(username: string): Promise<void> {
 
 export type RobotRole = 'pusher' | 'reader'
 
+export interface TagRule {
+  id: number
+  repo_pattern: string
+  tag_pattern: string
+  created_at: string
+}
+
+export async function listTagRules(): Promise<{ rules: TagRule[] }> {
+  return req('/tag-rules')
+}
+
+export async function createTagRule(repoPattern: string, tagPattern: string): Promise<TagRule> {
+  return req('/tag-rules', { method: 'POST', body: JSON.stringify({ repo_pattern: repoPattern, tag_pattern: tagPattern }) })
+}
+
+export async function deleteTagRule(id: number): Promise<void> {
+  return req(`/tag-rules/${id}`, { method: 'DELETE' })
+}
+
+export interface Backup {
+  name: string
+  size_bytes: number
+  created_at: string
+}
+
+export interface BackupStatus {
+  enabled: boolean
+  location: string
+  keep: number
+  last_error: string
+  backups: Backup[]
+}
+
+export async function getBackups(): Promise<BackupStatus> {
+  return req('/backups')
+}
+
+export async function runBackup(): Promise<Backup> {
+  return req('/backups', { method: 'POST' })
+}
+
 /** A registry-only credential for CI pipelines and clusters. */
 export interface RobotInfo {
   id: number
@@ -676,11 +720,19 @@ export interface RobotInfo {
   created_at: string
   expires_at: string | null
   last_used_at: string | null
+  /** Set on a robot opened by an issuer's tokens instead of a secret. */
+  identity: RobotIdentity | null
+}
+
+export interface RobotIdentity {
+  issuer: string
+  audience: string
+  claims: Record<string, string>
 }
 
 /** Returned on creation and rotation only — the secret is never shown again. */
 export interface RobotWithSecret extends RobotInfo {
-  secret: string
+  secret?: string
 }
 
 export async function listRobots(): Promise<{ robots: RobotInfo[]; count: number }> {
@@ -693,6 +745,7 @@ export async function createRobot(robot: {
   role: RobotRole
   repo_patterns: string[]
   expires_in_days: number
+  identity?: RobotIdentity
 }): Promise<RobotWithSecret> {
   return req('/robots', { method: 'POST', body: JSON.stringify(robot) })
 }

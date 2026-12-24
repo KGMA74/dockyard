@@ -59,7 +59,7 @@ func TestExportImportRoundTripPreservesDigests(t *testing.T) {
 	}
 
 	dst := newBackend(t)
-	tags, err := Import(bytes.NewReader(buf.Bytes()), dst, "team/app")
+	tags, err := Import(bytes.NewReader(buf.Bytes()), dst, "team/app", nil)
 	if err != nil {
 		t.Fatalf("Import: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestExportImportRoundTripPreservesDigests(t *testing.T) {
 
 func TestImportRejectsNonLayout(t *testing.T) {
 	dst := newBackend(t)
-	if _, err := Import(bytes.NewReader([]byte("not a tar at all")), dst, "x"); err == nil {
+	if _, err := Import(bytes.NewReader([]byte("not a tar at all")), dst, "x", nil); err == nil {
 		t.Fatal("garbage accepted as OCI layout")
 	}
 }

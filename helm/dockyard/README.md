@@ -96,6 +96,8 @@ Private Maven and npm repositories on `/maven` and `/npm`, next to the images: s
 | `libraries.enabled`           | Serve `/maven` and `/npm`                                                        | `false`  |
 | `libraries.publicURL`         | Address build tools use, with no path. Empty = `https://<first ingress host>`    | `""`     |
 | `libraries.maxUploadMB`       | Largest file. An npm publication is held in memory whole                         | `100`    |
+| `libraries.cache.maven`, `.npm` | Public registries to cache at `/cache/maven` and `/cache/npm`                      | `""`     |
+| `libraries.cache.maxMB`       | Size of that cache on the volume                                                  | `5120`   |
 
 ### Signed push (cosign)
 
@@ -167,6 +169,10 @@ The volume is mounted at `registry.storage.path` **with both storage backends**.
 | ------------------------------- | ------------------------------------------- | ---------------- |
 | `persistence.enabled`             | Create a PVC mounted at `registry.storage.path` (both backends) | `true`         |
 | `volumePermissions.enabled`       | Init container (root) that hands a volume written by 0.10.x or earlier to the non-root account; does nothing once done. Turn it off under the `restricted` Pod Security Standard | `true` |
+| `backup.enabled`                  | Copy the database to S3 every night | `false` |
+| `backup.keep`, `backup.prefix`    | Backups kept, and folder in the bucket | `30`, `backups` |
+| `backup.restoreOnEmpty`           | Start from the latest backup when the volume holds no database | `false` |
+| `backup.s3.*`                     | Bucket of the backups; empty fields take the values of `registry.s3` | |
 | `persistence.storageClass`        | StorageClass to use                         | `""`           |
 | `persistence.accessMode`          | PVC access mode                             | `ReadWriteOnce`|
 | `persistence.size`                | PVC size                                    | `10Gi`         |

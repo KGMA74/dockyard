@@ -22,6 +22,17 @@ type Robot struct {
 	CreatedAt    string   `json:"created_at"`
 	ExpiresAt    *string  `json:"expires_at"`
 	LastUsedAt   *string  `json:"last_used_at"`
+	// Identity is set on a robot that signs in with tokens of an OpenID
+	// Connect issuer; it then has no secret.
+	Identity *RobotIdentity `json:"identity"`
+}
+
+// RobotIdentity says whose tokens open a robot account. Claim values may use
+// * as a wildcard; every claim must match.
+type RobotIdentity struct {
+	Issuer   string            `json:"issuer"`
+	Audience string            `json:"audience"`
+	Claims   map[string]string `json:"claims"`
 }
 
 // Expired reports whether the robot's expiry date has passed.
@@ -33,13 +44,22 @@ func (r *Robot) Expired(now time.Time) bool {
 	return err != nil || !now.Before(t)
 }
 
-const robotColumns = `id, name, description, role, repo_patterns, secret_hash, created_by, created_at, expires_at, last_used_at`
+const robotColumns = `id, name, description, role, repo_patterns, secret_hash, created_by, created_at, expires_at, last_used_at, identity`
 
 func formatExpiry(expiresAt *time.Time) any {
 	if expiresAt == nil {
 		return nil
 	}
 	return expiresAt.UTC().Format(time.RFC3339)
+}
+
+// SetRobotIdentity turns a robot into one without a secret.
+func (s *Store) SetRobotIdentity(id int64, identity RobotIdentity) error {
+	raw, err := json.Marshal(identity)
+	if err != nil {
+		return err
+	}
+	return s.execOnRobot(`UPDATE robots SET identity = ?, secret_hash = '' WHERE id = ?`, string(raw), id)
 }
 
 func (s *Store) CreateRobot(name, description, role string, repoPatterns []string, secretHash, createdBy string, expiresAt *time.Time) (*Robot, error) {
@@ -122,9 +142,9 @@ func (s *Store) execOnRobot(query string, args ...any) error {
 
 func scanRobot(row rowScanner) (*Robot, error) {
 	var r Robot
-	var patterns string
+	var patterns, identity string
 	err := row.Scan(&r.ID, &r.Name, &r.Description, &r.Role, &patterns, &r.SecretHash,
-		&r.CreatedBy, &r.CreatedAt, &r.ExpiresAt, &r.LastUsedAt)
+		&r.CreatedBy, &r.CreatedAt, &r.ExpiresAt, &r.LastUsedAt, &identity)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrRobotNotFound
 	}
@@ -133,6 +153,11 @@ func scanRobot(row rowScanner) (*Robot, error) {
 	}
 	if err := json.Unmarshal([]byte(patterns), &r.RepoPatterns); err != nil {
 		return nil, fmt.Errorf("robot %q: bad repo_patterns: %w", r.Name, err)
+	}
+	if identity != "" {
+		if err := json.Unmarshal([]byte(identity), &r.Identity); err != nil {
+			return nil, fmt.Errorf("robot %q: bad identity: %w", r.Name, err)
+		}
 	}
 	if r.RepoPatterns == nil {
 		r.RepoPatterns = []string{}
