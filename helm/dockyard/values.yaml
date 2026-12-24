@@ -153,6 +153,17 @@ scan:
   # localhost, which is plain HTTP unless tls.mode below is set.
   insecureRegistry: true
 
+libraries:
+  # Maven and npm repositories on /maven and /npm, next to the images
+  # (registry.mode=embedded only). See docs/libraries.md.
+  # Before enabling: image names starting with "pkg/" become reserved.
+  enabled: false
+  # Address build tools use, with no path. Empty = https://<first ingress host>.
+  publicURL: ""
+  # Largest file accepted. An npm publication is held in memory whole: keep
+  # resources.limits.memory well above this.
+  maxUploadMB: 100
+
 tls:
   # off | static | self-signed | acme — served natively by Dockyard.
   # "static" expects existingCertSecret below; "acme" needs the pod reachable

@@ -1,0 +1,71 @@
+name: Publish a library to Dockyard
+description: Runs the project's own publish command (Gradle, Maven or npm) with a Dockyard robot account.
+
+inputs:
+  format:
+    description: gradle, maven or npm
+    required: true
+  username:
+    description: Robot account, e.g. robot+ci-libraries
+    required: true
+  token:
+    description: The robot's secret
+    required: true
+  path:
+    description: Project directory
+    default: "."
+  npm-tag:
+    description: npm dist-tag. Empty = "latest", or "next" for a pre-release version.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.path }}
+      # Inputs go through the environment, never into the script text: a
+      # value containing shell syntax must stay a value.
+      env:
+        FORMAT: ${{ inputs.format }}
+        NPM_TAG: ${{ inputs.npm-tag }}
+        DOCKYARD_USER: ${{ inputs.username }}
+        DOCKYARD_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        case "$FORMAT" in
+          gradle)
+            if [ -f gradlew ]; then bash ./gradlew publish; else gradle publish; fi
+            ;;
+          maven)
+            settings=.mvn/settings.xml
+            if [ ! -f "$settings" ]; then
+              # Maven resolves the ${env.*} itself: no secret on disk.
+              settings="$RUNNER_TEMP/dockyard-settings.xml"
+              cat > "$settings" <<'XML'
+        <settings><servers><server>
+          <id>dockyard</id>
+          <username>${env.DOCKYARD_USER}</username>
+          <password>${env.DOCKYARD_TOKEN}</password>
+        </server></servers></settings>
+        XML
+            fi
+            if [ -f mvnw ]; then mvn=(bash ./mvnw); else mvn=(mvn); fi
+            "${mvn[@]}" -B deploy -s "$settings"
+            ;;
+          npm)
+            DOCKYARD_NPM_AUTH="$(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"
+            echo "::add-mask::$DOCKYARD_NPM_AUTH"
+            export DOCKYARD_NPM_AUTH
+            if [ -z "$NPM_TAG" ]; then
+              case "$(node -p 'require("./package.json").version')" in
+                *-*) NPM_TAG=next ;;
+                *) NPM_TAG=latest ;;
+              esac
+            fi
+            npm publish --tag "$NPM_TAG"
+            ;;
+          *)
+            echo "::error::unknown format: $FORMAT (gradle, maven or npm)"
+            exit 1
+            ;;
+        esac
