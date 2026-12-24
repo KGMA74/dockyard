@@ -200,17 +200,22 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}
 	var scanDispatcher *scan.Dispatcher
 	if s.scanEnabled {
+		var libraryManifest scan.LibraryManifest
+		if s.packages != nil {
+			libraryManifest = s.packages.DependencyDocument
+		}
 		scanDispatcher = scan.NewDispatcher(s.store, scan.Config{
-			TrivyBin:       s.trivyBinPath,
-			TrivyServerURL: s.trivyServerURL,
-			TrivyCacheDir:  s.trivyCacheDir,
-			RegistryURL:    fmt.Sprintf("localhost:%d", s.port),
-			RegistryToken:  s.scannerTokenSource(),
-			Insecure:       s.trivyInsecureRegistry,
-			Offline:        s.trivyOffline,
-			Timeout:        s.scanTimeout,
-			MaxReportBytes: s.scanMaxReportBytes,
-			DedupWindow:    s.scanDedupWindow,
+			LibraryManifest: libraryManifest,
+			TrivyBin:        s.trivyBinPath,
+			TrivyServerURL:  s.trivyServerURL,
+			TrivyCacheDir:   s.trivyCacheDir,
+			RegistryURL:     fmt.Sprintf("localhost:%d", s.port),
+			RegistryToken:   s.scannerTokenSource(),
+			Insecure:        s.trivyInsecureRegistry,
+			Offline:         s.trivyOffline,
+			Timeout:         s.scanTimeout,
+			MaxReportBytes:  s.scanMaxReportBytes,
+			DedupWindow:     s.scanDedupWindow,
 		})
 		scanDispatcher.SetHub(s.events)
 		s.scanDispatcher = scanDispatcher

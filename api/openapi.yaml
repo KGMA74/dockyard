@@ -1795,8 +1795,9 @@ components:
         expires_at: { type: string, format: date-time, nullable: true }
         last_used_at: { type: string, format: date-time, nullable: true }
         identity:
-          allOf: [{ $ref: "#/components/schemas/RobotIdentity" }]
+          type: object
           nullable: true
+          allOf: [{ $ref: "#/components/schemas/RobotIdentity" }]
 
     RobotIdentity:
       type: object

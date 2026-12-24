@@ -14,6 +14,11 @@ export function libraryName(repo: string): string | null {
   return null
 }
 
+/** A repository as people know it: libraries by their own name. */
+export function repoLabel(repo: string): string {
+  return libraryName(repo) ?? repo
+}
+
 export type Tool = 'gradle' | 'maven' | 'npm' | 'actions'
 export type Direction = 'publish' | 'install'
 

@@ -25,6 +25,7 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 - Immutable tags: a protected tag can no longer be moved to another image.
 - Nightly backup of the database to S3, with a restore command and an automatic restore on an empty volume.
 - A cache of Maven Central and npmjs, at addresses separate from the private libraries.
+- Vulnerability scans of the dependencies of Maven and npm libraries.
 - Released images, charts and CLI checksums are signed. Images carry an SBOM and their build provenance. See [SECURITY.md](./SECURITY.md).
 - Nightly clean-up of old scans, Trivy's layer cache and finished deliveries.
 

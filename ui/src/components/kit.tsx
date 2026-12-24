@@ -739,7 +739,9 @@ export function FormDialog({
 
   return (
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>
-      <DialogContent className={cn('sm:max-w-md', className)}>
+      {/* A long form scrolls inside the dialog: centred, it would otherwise lose
+          its title and its buttons off a short screen. */}
+      <DialogContent className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md', className)}>
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle className="text-sm">{title}</DialogTitle>

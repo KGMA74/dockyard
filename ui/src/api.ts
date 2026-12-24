@@ -1,3 +1,4 @@
+import { repoLabel } from '@/lib/libraries'
 import type { components } from './generated/api'
 import i18n from './i18n'
 
@@ -111,7 +112,7 @@ export interface RegistryEvent {
 // shared between the push/completion toasts and the notification bell so
 // the wording stays consistent.
 export function formatEventMessage(event: RegistryEvent): string {
-  const ref = event.name + (event.tag ? `:${event.tag}` : '')
+  const ref = repoLabel(event.name) + (event.tag ? `:${event.tag}` : '')
   switch (event.type) {
     case 'push':
       return i18n.t('events.push', { ref })

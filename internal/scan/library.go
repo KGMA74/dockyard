@@ -1,0 +1,149 @@
+package scan
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"dockyard/internal/events"
+	"dockyard/internal/reference"
+)
+
+// Scanning a library means scanning what it brings along: the dependencies
+// it declares. There is no image to pull: trivy reads a manifest file written
+// to a scratch directory.
+//
+//   - Maven: the published POM. Trivy also follows the dependencies of the
+//     dependencies, on Maven Central, unless TRIVY_OFFLINE is set.
+//   - npm: a published package.json holds ranges ("^4.17.0"), and what gets
+//     installed depends on the day. The lowest version each range accepts is
+//     checked: if it is vulnerable, the package lets its users keep it.
+
+// LibraryManifest returns a library version's dependency document: the POM
+// for Maven, package.json for npm.
+type LibraryManifest func(repo, version string) ([]byte, error)
+
+// libraryScanDelay leaves time for all the files of a version to arrive:
+// Gradle and Maven send them one by one.
+const libraryScanDelay = 30 * time.Second
+
+func (d *Dispatcher) scanLibrary(ctx context.Context, repo, version string) ([]byte, error) {
+	if d.cfg.LibraryManifest == nil {
+		return nil, errors.New("scan: libraries are not enabled")
+	}
+	doc, err := d.cfg.LibraryManifest(repo, version)
+	if err != nil {
+		return nil, fmt.Errorf("scan: read the library's dependencies: %w", err)
+	}
+	file := "pom.xml"
+	if format, _, _ := reference.PackageFromRepo(repo); format == reference.FormatNpm {
+		file = "package-lock.json"
+		if doc, err = npmLock(doc); err != nil {
+			return nil, err
+		}
+	}
+	scratch := scratchDir(d.cfg.TrivyCacheDir)
+	if err := os.MkdirAll(scratch, 0o700); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(scratch, "library-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	if err := os.WriteFile(filepath.Join(dir, file), doc, 0o600); err != nil {
+		return nil, err
+	}
+	args := buildLibraryArgs(d.cfg.TrivyServerURL, d.cfg.TrivyCacheDir, dir, d.cfg.Offline, d.cfg.Timeout)
+	cmd := exec.CommandContext(ctx, d.cfg.TrivyBin, args...) //nolint:gosec // operator-controlled binary and settings, our own directory
+	cmd.Env = trivyEnv(d.cfg.TrivyCacheDir)
+	return runTrivyWithCmd(cmd, d.cfg.MaxReportBytes, "")
+}
+
+func buildLibraryArgs(server, cacheDir, dir string, offline bool, timeout time.Duration) []string {
+	args := []string{"fs", "--cache-dir", cacheDir, "--format", "json", "--scanners", "vuln", "--list-all-pkgs=false", "--quiet"}
+	if timeout > 0 {
+		args = append(args, "--timeout", timeout.String())
+	}
+	args = append(args, "--skip-java-db-update")
+	if server == "" {
+		args = append(args, "--skip-db-update")
+	} else {
+		args = append(args, "--server", server)
+	}
+	if offline {
+		args = append(args, "--offline-scan")
+	}
+	return append(args, dir)
+}
+
+var npmVersion = regexp.MustCompile(`^(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?`)
+
+// lowestVersion returns the lowest version an npm range accepts, "" when it
+// names none ("*", "latest", "<2", a git address).
+func lowestVersion(spec string) string {
+	spec, _, _ = strings.Cut(spec, "||")
+	spec = strings.TrimSpace(spec)
+	if rest, ok := strings.CutPrefix(spec, "npm:"); ok { // alias: npm:name@range
+		spec = rest[strings.LastIndex(rest, "@")+1:]
+	}
+	if strings.HasPrefix(spec, "<") {
+		return ""
+	}
+	m := npmVersion.FindStringSubmatch(strings.TrimLeft(spec, "^~>=v "))
+	if m == nil {
+		return ""
+	}
+	number := func(s string) string {
+		if s == "" || strings.ContainsAny(s, "xX*") {
+			return "0"
+		}
+		return s
+	}
+	return m[1] + "." + number(m[2]) + "." + number(m[3]) + m[4]
+}
+
+// npmLock turns a published package.json into the lockfile trivy reads.
+func npmLock(packageJSON []byte) ([]byte, error) {
+	var meta struct {
+		Name                 string            `json:"name"`
+		Version              string            `json:"version"`
+		Dependencies         map[string]string `json:"dependencies"`
+		OptionalDependencies map[string]string `json:"optionalDependencies"`
+		PeerDependencies     map[string]string `json:"peerDependencies"`
+	}
+	if err := json.Unmarshal(packageJSON, &meta); err != nil {
+		return nil, fmt.Errorf("scan: package.json: %w", err)
+	}
+	declared := map[string]string{}
+	packages := map[string]any{}
+	// Peers first: npm copies optional dependencies into dependencies, and a
+	// name in two lists keeps the version it is installed with.
+	for _, list := range []map[string]string{meta.PeerDependencies, meta.OptionalDependencies, meta.Dependencies} {
+		for name, spec := range list {
+			if version := lowestVersion(spec); version != "" {
+				declared[name] = version
+				packages["node_modules/"+name] = map[string]string{"version": version}
+			}
+		}
+	}
+	packages[""] = map[string]any{"name": meta.Name, "version": meta.Version, "dependencies": declared}
+	return json.Marshal(map[string]any{"name": meta.Name, "version": meta.Version, "lockfileVersion": 3, "packages": packages})
+}
+
+// whenComplete delays the scan of a library until its files have arrived.
+func whenComplete(e events.Event, then func(events.Event)) {
+	repo, ok := reference.PackageRepo(e.Name)
+	if !ok {
+		return
+	}
+	e.Name = repo
+	time.AfterFunc(libraryScanDelay, func() { then(e) })
+}

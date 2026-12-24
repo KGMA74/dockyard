@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"dockyard/internal/events"
+	"dockyard/internal/reference"
 	"dockyard/internal/store"
 )
 
@@ -25,7 +26,10 @@ type Config struct {
 	// RegistryToken, when set, mints the credential trivy pulls with: a
 	// token for repo alone, pull only, valid for ttl. Nil when the registry
 	// trivy pulls from needs none from Dockyard (V2 auth off, proxy mode).
-	RegistryToken  func(repo string, ttl time.Duration) (string, error)
+	RegistryToken func(repo string, ttl time.Duration) (string, error)
+	// LibraryManifest reads what a library declares; nil when libraries are off.
+	LibraryManifest LibraryManifest
+
 	Insecure       bool          // pass --insecure to trivy (plain HTTP / self-signed local pulls)
 	Offline        bool          // TRIVY_OFFLINE — never download the DBs, scan with the seeded/cached ones
 	Timeout        time.Duration // per-scan subprocess timeout
@@ -238,7 +242,13 @@ func (d *Dispatcher) execute(sc *store.ScanResult) error {
 	ctx, cancel := context.WithTimeout(context.Background(), d.cfg.Timeout)
 	defer cancel()
 
-	report, err := d.scanImage(ctx, sc)
+	var report []byte
+	var err error
+	if reference.IsPackageRepo(sc.Name) {
+		report, err = d.scanLibrary(ctx, sc.Name, sc.Reference)
+	} else {
+		report, err = d.scanImage(ctx, sc)
+	}
 	if err != nil {
 		return err
 	}

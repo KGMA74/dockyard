@@ -243,6 +243,15 @@ Public and private libraries keep separate addresses on purpose: someone who pub
 
 Gradle plugins come from their own portal, which is not cached. `npm audit` is not relayed.
 
+## Scan dependencies
+
+With `SCAN_ENABLED=true`, an administrator can scan a version from the library's page, and *Security → scan on push* covers new versions. The results join those of the images on the *Vulnerabilities* page.
+
+- **Maven, Gradle**: the dependencies declared in the POM and those they bring along. Trivy reads their POMs on Maven Central; with `TRIVY_OFFLINE=true` only the declared ones are checked.
+- **npm**: the lowest version each range of `package.json` accepts. `^4.17.0` is reported if 4.17.0 is vulnerable, because the package lets its users keep it: raise the range.
+
+The library's own code is not analysed, and a vulnerable library is never blocked. The rule that blocks pulls applies to images.
+
 ## Rules worth knowing
 
 - **A published version never changes.** Sending the same files again passes, so a failed job can be retried. Different content is refused with `409`: publish a new version.

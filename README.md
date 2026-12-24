@@ -10,7 +10,7 @@
 
 **Dockyard is a self-hosted artifact registry.** It stores, secures and serves what your teams build: Docker images, Maven libraries and npm packages.
 
-It covers the whole path of an artifact, from the CI job that publishes it to the server that pulls it: who may publish and read, and who is told. Images also get vulnerability scans, signature checks, retention and replication. One set of accounts, one storage, one console, in a single Go binary with no database to install.
+It covers the whole path of an artifact, from the CI job that publishes it to the server that pulls it: who may publish and read, and who is told. Vulnerability scans cover images and the dependencies of libraries. Images also get signature checks, retention and replication. One set of accounts, one storage, one console, in a single Go binary with no database to install.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-en-dark.png">
@@ -22,8 +22,8 @@ It covers the whole path of an artifact, from the CI job that publishes it to th
 | | |
 |---|---|
 | **Docker images** | The OCI registry API, checked by its official conformance suite: `docker push` and `pull` that resume when cut, multi-arch, tag comparison, layer browser, export and import |
-| **Libraries** | Private Maven and npm repositories for `gradle publish`, `mvn deploy` and `npm publish`, with the same accounts and storage as the images. [Guide](./LIBRARIES.md) |
-| **Security** | Trivy scans on demand or on push, reports in PDF, CSV or JSON, pulls blocked above a severity, cosign signatures required on push. The container never runs as root, and [releases are signed](./SECURITY.md) |
+| **Libraries** | Private Maven and npm repositories for `gradle publish`, `mvn deploy` and `npm publish`, with the same accounts and storage as the images, and a cache of Maven Central and npmjs. [Guide](./LIBRARIES.md) |
+| **Security** | Trivy scans of images and of libraries' dependencies, on demand or on push, reports in PDF, CSV or JSON, pulls blocked above a severity, cosign signatures required on push. The container never runs as root, and [releases are signed](./SECURITY.md) |
 | **Access** | Three roles limited to repository patterns, robot accounts for CI and agents, with an expiring secret or none at all (GitHub Actions and Thil Gate tokens), single sign-on with Thil Gate or any OpenID Connect provider, audit log |
 | **Upkeep** | Retention rules, garbage collection, quotas, immutable tags, database backups to S3, and nightly cleanup of outdated scans, each with a preview where something could be lost |
 | **Integrations** | Webhooks (Slack, Discord, signed JSON), replication to other registries, Prometheus metrics, OpenTelemetry traces |

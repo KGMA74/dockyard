@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { VulnCVE, VulnImage } from '@/api'
+import { repoLabel } from '@/lib/libraries'
 import { useVulnerabilityOverview } from '@/lib/queries'
 import { Link, repoHref } from '@/lib/router'
 import {
@@ -54,7 +55,7 @@ function advisoryURL(id: string): string | undefined {
 function imageRef(image: VulnImage): string {
   return image.reference.startsWith('sha256:')
     ? `${image.name}@${image.reference}`
-    : `${image.name}:${image.reference}`
+    : `${repoLabel(image.name)}:${image.reference}`
 }
 
 /** One page for the whole registry's vulnerabilities: which images to fix

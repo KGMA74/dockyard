@@ -42,10 +42,10 @@ const DEFAULT_LIFETIME = 90
 const NAME_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/
 const SOON_MS = 7 * 24 * 3600 * 1000
 
-function LifetimeField({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+function LifetimeField({ value, onChange, hint }: { hint?: string; value: number; onChange: (days: number) => void }) {
   const { t } = useTranslation()
   return (
-    <Field label={t('robots.expires')} hint={t('robots.expiresHint')}>
+    <Field label={t('robots.expires')} hint={hint ?? t('robots.expiresHint')}>
       {ids => (
         <NativeSelect {...ids} value={value} onChange={e => onChange(Number(e.target.value))}>
           {LIFETIMES.map(days => (
@@ -196,7 +196,7 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           {ids => <Input {...ids} value={audience} onChange={e => setAudience(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
         </Field>
       )}
-      <LifetimeField value={lifetime} onChange={setLifetime} />
+      <LifetimeField value={lifetime} onChange={setLifetime} hint={signIn === 'secret' ? undefined : t('robots.expiresHintIdentity')} />
     </FormDialog>
   )
 }
