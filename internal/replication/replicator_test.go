@@ -143,12 +143,15 @@ func TestEnqueueRespectsRepoPatternAndEnabled(t *testing.T) {
 
 	r.Enqueue("team/api", "v1")
 
-	due, err := r.store.DueReplications(8, 10)
-	if err != nil {
-		t.Fatalf("DueReplications: %v", err)
+	// Read the outbox itself, not what is due: Enqueue wakes the background
+	// loop, which may already have tried http://x and pushed the retry back.
+	var count int
+	var target int64
+	if err := r.store.DB().QueryRow(`SELECT COUNT(*), MAX(target_id) FROM replication_deliveries`).Scan(&count, &target); err != nil {
+		t.Fatalf("read the outbox: %v", err)
 	}
-	if len(due) != 1 || due[0].TargetID != matching.ID {
-		t.Fatalf("expected exactly one delivery queued for the matching+enabled target, got %+v", due)
+	if count != 1 || target != matching.ID {
+		t.Fatalf("expected exactly one delivery queued for the matching+enabled target %d, got %d for target %d", matching.ID, count, target)
 	}
 }
 
