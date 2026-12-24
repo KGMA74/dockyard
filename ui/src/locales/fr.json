@@ -717,7 +717,7 @@
   },
   "sso": {
     "title": "Authentification unique",
-    "description": "Permettez la connexion via votre fournisseur d'identité (Authentik, Keycloak, Authelia, Entra ID, Google…) en OpenID Connect. Les comptes locaux continuent de fonctionner à côté.",
+    "description": "Permettez la connexion via votre fournisseur d'identité (Thil Gate, Keycloak, Authentik, Authelia, Entra ID, Google…) en OpenID Connect. Les comptes locaux continuent de fonctionner à côté.",
     "unavailable": "Les réglages d'authentification unique ne sont pas disponibles",
     "managedByEnv": "Configurée par le déploiement (variables OIDC_*, valeurs oidc du chart) : affichée ici en lecture seule. Modifiez-la là-bas, ou retirez OIDC_ISSUER_URL pour la gérer depuis cette page.",
     "notApplied": "L'authentification unique est enregistrée comme activée mais n'est pas active : le secret client stocké n'est plus lisible (JWT_SECRET a changé). Saisissez-le à nouveau et enregistrez.",

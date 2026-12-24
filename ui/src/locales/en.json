@@ -717,7 +717,7 @@
   },
   "sso": {
     "title": "Single sign-on",
-    "description": "Let people sign in with your identity provider (Authentik, Keycloak, Authelia, Entra ID, Google…) over OpenID Connect. Local accounts keep working alongside it.",
+    "description": "Let people sign in with your identity provider (Thil Gate, Keycloak, Authentik, Authelia, Entra ID, Google…) over OpenID Connect. Local accounts keep working alongside it.",
     "unavailable": "Single sign-on settings are not available",
     "managedByEnv": "Configured by the deployment (OIDC_* variables, the chart's oidc values): shown read-only here. Change it there, or remove OIDC_ISSUER_URL to manage it from this page.",
     "notApplied": "Single sign-on is saved as enabled but is not active: the stored client secret can no longer be read (JWT_SECRET changed). Enter it again and save.",

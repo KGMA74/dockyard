@@ -69,7 +69,7 @@ Embedded mode only. The [libraries guide](./LIBRARIES.md) covers publishing and 
 
 ## Single sign-on
 
-Any OpenID Connect provider works: Authentik, Keycloak, Authelia, Zitadel, Entra ID, Google, Dex… Register Dockyard there as a confidential client, with the redirect URI `https://<host>/api/admin/auth/oidc/callback`.
+Any OpenID Connect provider works: Thil Gate, Keycloak, Authentik, Authelia, Zitadel, Entra ID, Google, Dex… Register Dockyard there as a confidential client, with the redirect URI `https://<host>/api/admin/auth/oidc/callback`.
 
 Configure it in one of two places:
 

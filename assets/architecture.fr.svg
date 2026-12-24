@@ -151,7 +151,7 @@
   <rect x="1150" y="342" width="250" height="72" rx="12" class="card ext"/>
   <g transform="translate(1166 358)" class="i"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5L20 3M16 7l3 3"/></g>
   <text x="1202" y="371" class="t">Fournisseur d'identité</text>
-  <text x="1202" y="390" class="s">Keycloak, Authentik, Entra…</text>
+  <text x="1202" y="390" class="s">Thil Gate, Keycloak, Entra…</text>
   <rect x="1150" y="494" width="250" height="58" rx="12" class="card ext"/>
   <g transform="translate(1166 510)" class="i"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></g>
   <text x="1202" y="523" class="t">Webhooks</text>

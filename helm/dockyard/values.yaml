@@ -49,7 +49,7 @@ auth:
   # (and optionally s3-access-key, s3-secret-key, registry-password).
   # When set, no Secret is created by this chart.
 
-# Single sign-on with an OpenID Connect provider (Authentik, Keycloak,
+# Single sign-on with an OpenID Connect provider (Thil Gate, Keycloak, Authentik,
 # Authelia, Zitadel, Entra ID, Google, Dex…). Register Dockyard as a
 # confidential client with the redirect URI
 #   https://<your-host>/api/admin/auth/oidc/callback

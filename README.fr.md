@@ -22,7 +22,7 @@ Un registre auto-hébergé pour vos **images Docker** et vos **librairies Maven 
 | **Images Docker** | L'API Registry V2 standard : `docker push` et `pull`, multi-arch, comparaison de tags, contenu des couches, export et import |
 | **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images. [Guide](./LIBRARIES.fr.md) |
 | **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push |
-| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec tout fournisseur OpenID Connect, journal d'audit |
+| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec Thil Gate ou tout fournisseur OpenID Connect, journal d'audit |
 | **Entretien** | Règles de rétention, garbage collection, quotas et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
 | **Intégrations** | Webhooks (Slack, Discord, JSON signé), réplication vers d'autres registres, métriques Prometheus, traces OpenTelemetry |
 | **Console** | En direct, en français et en anglais, claire ou sombre, avec des commandes et des fichiers à copier qui contiennent déjà l'adresse de votre registre |
