@@ -21,9 +21,9 @@ It covers the whole path of an artifact, from the CI job that publishes it to th
 
 | | |
 |---|---|
-| **Docker images** | The standard Registry V2 API: `docker push` and `pull`, multi-arch, tag comparison, layer browser, export and import |
+| **Docker images** | The OCI registry API, checked by its official conformance suite: `docker push` and `pull` that resume when cut, multi-arch, tag comparison, layer browser, export and import |
 | **Libraries** | Private Maven and npm repositories for `gradle publish`, `mvn deploy` and `npm publish`, with the same accounts and storage as the images. [Guide](./LIBRARIES.md) |
-| **Security** | Trivy scans on demand or on push, reports in PDF, CSV or JSON, pulls blocked above a severity, cosign signatures required on push |
+| **Security** | Trivy scans on demand or on push, reports in PDF, CSV or JSON, pulls blocked above a severity, cosign signatures required on push. The container never runs as root, and [releases are signed](./SECURITY.md) |
 | **Access** | Three roles limited to repository patterns, expiring robot accounts for CI, single sign-on with Thil Gate or any OpenID Connect provider, audit log |
 | **Upkeep** | Retention rules, garbage collection, quotas, and nightly cleanup of outdated scans, each with a preview where something could be lost |
 | **Integrations** | Webhooks (Slack, Discord, signed JSON), replication to other registries, Prometheus metrics, OpenTelemetry traces |
@@ -103,6 +103,8 @@ The complete files for Gradle, Maven, npm and GitHub Actions are in **[LIBRARIES
 | [`api/openapi.yaml`](./api/openapi.yaml) | The admin API contract (OpenAPI 3) |
 | [Helm chart](./helm/dockyard/README.md), [Terraform](./terraform/README.md) | Deployment |
 
+Upgrading from 0.10 or earlier: the container no longer runs as root, see the [changelog](./CHANGELOG.md#upgrading).
+
 ## Development
 
 You need Go 1.26+ and Node.js 22+.
@@ -114,7 +116,7 @@ make ui-dev    # console with hot reload on :5173
 make test lint
 ```
 
-`make release` builds the console and embeds it in the binary.
+To send a change, read [CONTRIBUTING.md](./CONTRIBUTING.md). `make release` builds the console and embeds it in the binary.
 
 ## License
 

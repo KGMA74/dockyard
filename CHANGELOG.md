@@ -1,0 +1,36 @@
+# Changelog
+
+Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com). Versions follow [semantic versioning](https://semver.org). Versions up to 0.10.1 are described on the [releases page](https://github.com/KGMA74/dockyard/releases).
+
+## Unreleased
+
+### Upgrading
+
+- **The container no longer runs as root** but as user 65532. The Helm chart converts an existing volume by itself. With plain Docker, convert it once, with the server stopped:
+
+  ```bash
+  docker run --rm --user 0 -v dockyard-data:/data -e REGISTRY_STORAGE_PATH=/data \
+    ghcr.io/kgma74/dockyard:latest fix-permissions
+  ```
+
+  A bind-mounted directory needs the same. Without it, the server stops at startup and says so.
+- `pkg/` is reserved for libraries. An image whose name starts with it can no longer be pushed or pulled.
+- Listing the tags of an unknown repository answers 404 instead of an empty list.
+
+### Added
+
+- Maven and npm libraries next to the images, with a page in the console, publish and install guides, and a GitHub Action. Off by default. See [LIBRARIES.md](./LIBRARIES.md).
+- Registry API: interrupted pulls and pushes resume, lists are paginated, layers are shared between repositories, and `/v2/<name>/referrers/<digest>` lists signatures, SBOMs and attestations. The OCI conformance suite runs in CI.
+- Released images, charts and CLI checksums are signed. Images carry an SBOM and their build provenance. See [SECURITY.md](./SECURITY.md).
+- Nightly clean-up of old scans, Trivy's layer cache and finished deliveries.
+
+### Changed
+
+- Trivy 0.56.2 → 0.77.0, pinned by digest.
+- The Helm chart drops all capabilities and mounts the root filesystem read-only.
+- Deleting an image also deletes what was attached to it.
+
+### Fixed
+
+- Deleting the repository `team` also deleted `team/app`.
+- Deleting a multi-arch image deleted platforms that had a tag of their own.
