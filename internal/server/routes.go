@@ -33,7 +33,9 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 	"golang.org/x/time/rate"
 
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
+	// Deprecated for labstack/echo-opentelemetry, whose migration guide lists
+	// incompatibilities: a change to make on its own, not with an update.
+	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho" //nolint:staticcheck // see above
 )
 
 func (s *Server) RegisterRoutes() http.Handler {

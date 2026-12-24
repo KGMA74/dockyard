@@ -4,13 +4,15 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-24
+
 ### Upgrading
 
 - **The container no longer runs as root** but as user 65532. The Helm chart converts an existing volume by itself. With plain Docker, convert it once, with the server stopped:
 
   ```bash
   docker run --rm --user 0 -v dockyard-data:/data -e REGISTRY_STORAGE_PATH=/data \
-    ghcr.io/kgma74/dockyard:latest fix-permissions
+    ghcr.io/kgma74/dockyard:0.11.0 fix-permissions
   ```
 
   A bind-mounted directory needs the same. Without it, the server stops at startup and says so.
@@ -31,6 +33,7 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ### Changed
 
+- Go 1.27, React 19.3, and up-to-date dependencies.
 - Trivy 0.56.2 → 0.77.0, pinned by digest.
 - The Helm chart drops all capabilities and mounts the root filesystem read-only.
 - Deleting an image also deletes what was attached to it.

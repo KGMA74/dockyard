@@ -8,7 +8,7 @@ COPY ui/ ./
 RUN npm run build
 
 # ── Stage 2 : Build Go binary ────────────────────────────────────────────────
-FROM --platform=$BUILDPLATFORM golang:1.26.5-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
