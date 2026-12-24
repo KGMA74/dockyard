@@ -180,7 +180,14 @@ func (m *Manager) authenticateRobot(name, secret string) (Principal, bool) {
 	if err != nil {
 		return Principal{}, false
 	}
-	if subtle.ConstantTimeCompare([]byte(hashToken(secret)), []byte(r.SecretHash)) != 1 || r.Expired(time.Now()) {
+	if r.Expired(time.Now()) {
+		return Principal{}, false
+	}
+	if r.Identity != nil {
+		if !m.authenticateWorkload(r, secret) {
+			return Principal{}, false
+		}
+	} else if subtle.ConstantTimeCompare([]byte(hashToken(secret)), []byte(r.SecretHash)) != 1 {
 		return Principal{}, false
 	}
 	_ = m.users.TouchRobot(r.ID)

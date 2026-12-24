@@ -5,7 +5,8 @@
     "delete": "Supprimer",
     "loading": "Chargement…",
     "yes": "Oui",
-    "no": "Non"
+    "no": "Non",
+    "close": "Fermer"
   },
   "kit": {
     "copy": "Copier",
@@ -811,7 +812,28 @@
     "deleted": "Compte robot {{name}} supprimé",
     "emptyTitle": "Aucun compte robot",
     "emptyBody": "Créez-en un pour chaque pipeline ou cluster : chacun aura ses propres droits, et pourra être révoqué sans toucher aux autres.",
-    "useForLibraries": "Pour publier ou installer des librairies"
+    "useForLibraries": "Pour publier ou installer des librairies",
+    "newIntroIdentity": "Aucun secret à stocker : le robot s'ouvre avec les jetons de courte durée de votre plateforme.",
+    "signIn": "Connexion",
+    "signIn_secret": "Avec un secret",
+    "signIn_github": "GitHub Actions, sans secret",
+    "signIn_oidc": "Thil Gate ou autre fournisseur, sans secret",
+    "signInHint_secret": "À copier dans votre CI. Marche partout.",
+    "signInHint_github": "Seuls les workflows de ce dépôt GitHub pourront utiliser le robot.",
+    "signInHint_oidc": "Pour un agent ou un service qui a son propre compte chez Thil Gate, Keycloak ou un fournisseur OpenID Connect.",
+    "githubRepository": "Dépôt GitHub",
+    "githubRef": "Branche ou tag",
+    "githubRefHint": "refs/tags/v* n'accepte que les tags de version. Vide : toutes les branches, pull requests du dépôt comprises.",
+    "issuer": "Émetteur",
+    "issuerHint": "L'adresse exacte du royaume, celle du champ iss des jetons.",
+    "claims": "Le jeton doit contenir",
+    "claimsHint": "Nom=valeur, séparés par des virgules, tous exigés. Avec Thil Gate, azp est le client de l'agent.",
+    "audience": "Audience",
+    "audienceHint": "Le champ aud du jeton. Il empêche de réutiliser ici un jeton fait pour un autre service.",
+    "identityTitle": "Utiliser {{name}}",
+    "identityGithub": "Ajoutez ceci au workflow. GitHub signe un jeton pour chaque exécution : rien à enregistrer dans les secrets.",
+    "identityOidc": "L'agent demande un jeton à son fournisseur et s'en sert comme mot de passe de {{username}}.",
+    "identityNamed": "Utiliser {{name}}"
   },
   "integrations": {
     "title": "Intégrations",

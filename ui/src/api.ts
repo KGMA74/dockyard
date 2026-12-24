@@ -676,11 +676,19 @@ export interface RobotInfo {
   created_at: string
   expires_at: string | null
   last_used_at: string | null
+  /** Set on a robot opened by an issuer's tokens instead of a secret. */
+  identity: RobotIdentity | null
+}
+
+export interface RobotIdentity {
+  issuer: string
+  audience: string
+  claims: Record<string, string>
 }
 
 /** Returned on creation and rotation only — the secret is never shown again. */
 export interface RobotWithSecret extends RobotInfo {
-  secret: string
+  secret?: string
 }
 
 export async function listRobots(): Promise<{ robots: RobotInfo[]; count: number }> {
@@ -693,6 +701,7 @@ export async function createRobot(robot: {
   role: RobotRole
   repo_patterns: string[]
   expires_in_days: number
+  identity?: RobotIdentity
 }): Promise<RobotWithSecret> {
   return req('/robots', { method: 'POST', body: JSON.stringify(robot) })
 }

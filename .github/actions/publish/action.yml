@@ -9,8 +9,11 @@ inputs:
     description: Robot account, e.g. robot+ci-libraries
     required: true
   token:
-    description: The robot's secret
-    required: true
+    description: The robot's secret. Leave empty for a robot that trusts this repository; the job then needs "id-token: write".
+    default: ""
+  audience:
+    description: Without a token, the audience set on the robot (the registry's address)
+    default: ""
   path:
     description: Project directory
     default: "."
@@ -30,8 +33,18 @@ runs:
         NPM_TAG: ${{ inputs.npm-tag }}
         DOCKYARD_USER: ${{ inputs.username }}
         DOCKYARD_TOKEN: ${{ inputs.token }}
+        AUDIENCE: ${{ inputs.audience }}
       run: |
         set -euo pipefail
+        if [ -z "$DOCKYARD_TOKEN" ]; then
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "$AUDIENCE" ]; then
+            echo "::error::give a token, or an audience with the job permission id-token: write"
+            exit 1
+          fi
+          DOCKYARD_TOKEN="$(curl -sSf --get --data-urlencode "audience=$AUDIENCE" \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+          echo "::add-mask::$DOCKYARD_TOKEN"
+        fi
         case "$FORMAT" in
           gradle)
             if [ -f gradlew ]; then bash ./gradlew publish; else gradle publish; fi

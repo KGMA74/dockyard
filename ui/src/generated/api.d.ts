@@ -575,6 +575,8 @@ export interface paths {
                         repo_patterns?: string[];
                         /** @description 0 = never expires */
                         expires_in_days?: number;
+                        /** @description Creates a robot without a secret, opened by tokens of this issuer. */
+                        identity?: components["schemas"]["RobotIdentity"];
                     };
                 };
             };
@@ -3381,9 +3383,21 @@ export interface components {
             expires_at?: string | null;
             /** Format: date-time */
             last_used_at?: string | null;
+            identity?: components["schemas"]["RobotIdentity"] | null;
+        };
+        /** @description Whose OpenID Connect tokens open the robot account. They are given as the password. */
+        RobotIdentity: {
+            /** @description https://token.actions.githubusercontent.com, or a Keycloak realm */
+            issuer: string;
+            /** @description The aud the token must be made for */
+            audience: string;
+            /** @description Claims the token must carry, all of them. A value may use * but not start with it. */
+            claims: {
+                [key: string]: string;
+            };
         };
         RobotWithSecret: components["schemas"]["Robot"] & {
-            /** @description Shown once. Use as the password of docker login. */
+            /** @description Absent for a robot with an identity. Shown once. Use as the password of docker login. */
             secret?: string;
         };
         Session: {

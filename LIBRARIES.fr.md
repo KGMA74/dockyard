@@ -187,10 +187,28 @@ jobs:
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
 
+### Sans secret
+
+Créez le robot avec *Connexion : GitHub Actions, sans secret* et indiquez votre dépôt GitHub. GitHub signe alors un jeton à chaque exécution : rien à stocker, rien à renouveler.
+
+```yaml
+    permissions: { contents: read, id-token: write }
+    steps:
+      # …
+      - uses: KGMA74/dockyard/.github/actions/publish@main
+        with:
+          format: gradle
+          username: robot+ci-libraries
+          audience: https://registry.example.com   # comme sur le robot
+```
+
+Limitez-le à `refs/tags/v*` si seuls les tags de version doivent publier. Un agent ou un service qui a un compte chez Thil Gate, ou chez tout fournisseur OpenID Connect, fait de même : son jeton d'accès sert de mot de passe au robot. Le jeton doit contenir l'audience du robot : dans Keycloak, ajoutez un mapper *audience* au client.
+
 | Entrée | |
 |---|---|
 | `format` | `gradle`, `maven` ou `npm` |
-| `username`, `token` | Le compte robot |
+| `username`, `token` | Le compte robot, et son secret s'il en a un |
+| `audience` | Sans `token`, l'audience indiquée sur le robot |
 | `path` | Dossier du projet, `.` par défaut |
 | `npm-tag` | dist-tag npm ; par défaut `latest`, ou `next` pour une pré-version |
 

@@ -5,7 +5,8 @@
     "delete": "Delete",
     "loading": "Loading…",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "close": "Close"
   },
   "kit": {
     "copy": "Copy",
@@ -811,7 +812,28 @@
     "deleted": "Robot account {{name}} deleted",
     "emptyTitle": "No robot account",
     "emptyBody": "Create one per pipeline or cluster: each gets its own rights, and can be revoked without touching the others.",
-    "useForLibraries": "To publish or install libraries"
+    "useForLibraries": "To publish or install libraries",
+    "newIntroIdentity": "No secret to store: the robot opens with your platform's short-lived tokens.",
+    "signIn": "Sign-in",
+    "signIn_secret": "With a secret",
+    "signIn_github": "GitHub Actions, no secret",
+    "signIn_oidc": "Thil Gate or another provider, no secret",
+    "signInHint_secret": "To copy into your CI. Works everywhere.",
+    "signInHint_github": "Only the workflows of this GitHub repository can use the robot.",
+    "signInHint_oidc": "For an agent or a service with its own account at Thil Gate, Keycloak or an OpenID Connect provider.",
+    "githubRepository": "GitHub repository",
+    "githubRef": "Branch or tag",
+    "githubRefHint": "refs/tags/v* accepts version tags only. Empty: every branch, including the repository's pull requests.",
+    "issuer": "Issuer",
+    "issuerHint": "The exact address of the realm, as in the tokens' iss field.",
+    "claims": "The token must contain",
+    "claimsHint": "Name=value, separated by commas, all required. With Thil Gate, azp is the agent's client.",
+    "audience": "Audience",
+    "audienceHint": "The token's aud field. It keeps a token made for another service from being used here.",
+    "identityTitle": "Use {{name}}",
+    "identityGithub": "Add this to the workflow. GitHub signs a token for each run: nothing to save in the secrets.",
+    "identityOidc": "The agent asks its provider for a token and uses it as the password of {{username}}.",
+    "identityNamed": "Use {{name}}"
   },
   "integrations": {
     "title": "Integrations",

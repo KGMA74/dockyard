@@ -187,10 +187,28 @@ jobs:
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
 
+### Without a secret
+
+Create the robot with *Sign-in: GitHub Actions, no secret* and name your GitHub repository. GitHub then signs a token for each run, and there is nothing to store or renew:
+
+```yaml
+    permissions: { contents: read, id-token: write }
+    steps:
+      # …
+      - uses: KGMA74/dockyard/.github/actions/publish@main
+        with:
+          format: gradle
+          username: robot+ci-libraries
+          audience: https://registry.example.com   # as set on the robot
+```
+
+Limit it to `refs/tags/v*` if only version tags may publish. An agent or a service with an account at Thil Gate, or any OpenID Connect provider, works the same way: its access token is the password of the robot. The token must contain the robot's audience: in Keycloak, add an *audience* mapper to the client.
+
 | Input | |
 |---|---|
 | `format` | `gradle`, `maven` or `npm` |
-| `username`, `token` | The robot account |
+| `username`, `token` | The robot account, and its secret if it has one |
+| `audience` | Without a token, the audience set on the robot |
 | `path` | Project directory, `.` by default |
 | `npm-tag` | npm dist-tag; by default `latest`, or `next` for a pre-release |
 
