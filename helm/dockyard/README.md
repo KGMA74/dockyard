@@ -1,6 +1,6 @@
 # Dockyard
 
-A self-hosted Docker Registry V2 server, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
+A self-hosted registry for Docker images and for Maven and npm libraries, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
 
 ## TL;DR
 
@@ -60,7 +60,7 @@ This does not delete the PVC created for local storage; remove it manually if yo
 | `registry.mode`                | `embedded`, `proxy` or `mirror`                             | `embedded`    |
 | `registry.storage.backend`     | `local` or `s3` (embedded and mirror modes)                 | `local`       |
 | `registry.storage.path`        | Filesystem path for local storage                           | `/data/registry` |
-| `registry.s3.endpoint`         | S3-compatible endpoint (empty for AWS S3)                   | `""`           |
+| `registry.s3.endpoint`         | S3 endpoint as `host:port`, without `http://`, e.g. `s3.eu-west-1.amazonaws.com` | `""` |
 | `registry.s3.bucket`           | Bucket name (created automatically if missing)              | `dockyard-registry` |
 | `registry.s3.region`           | Bucket region                                               | `us-east-1`    |
 | `registry.s3.secure`           | Use TLS for the S3 endpoint                                 | `"true"`       |
@@ -87,6 +87,16 @@ This does not delete the PVC created for local storage; remove it manually if yo
 | `oidc.defaultRole`         | Role for users in none of the groups (`reader`, `pusher`, `admin`, or `none` to refuse them) | `reader` |
 | `oidc.usernameClaim` / `oidc.groupsClaim` | Claims read for the username and the groups                        | `preferred_username` / `groups` |
 
+### Libraries (Maven, npm)
+
+Private Maven and npm repositories on `/maven` and `/npm`, next to the images: see the [guide](https://github.com/KGMA74/dockyard/blob/main/LIBRARIES.md). `registry.mode` must be `embedded`. Image names starting with `pkg/` become reserved.
+
+| Name                      | Description                                                                     | Value   |
+| ---------------------------- | ------------------------------------------------------------------------------- | --------- |
+| `libraries.enabled`           | Serve `/maven` and `/npm`                                                        | `false`  |
+| `libraries.publicURL`         | Address build tools use, with no path. Empty = `https://<first ingress host>`    | `""`     |
+| `libraries.maxUploadMB`       | Largest file. An npm publication is held in memory whole                         | `100`    |
+
 ### Signed push (cosign)
 
 | Name                        | Description                                                                          | Value  |
@@ -107,6 +117,7 @@ Scans never download a database themselves: Dockyard refreshes the vulnerability
 | `scan.timeout`                 | Per-scan timeout                                                                           | `5m`        |
 | `scan.maxReportBytes`          | Max stored report size                                                                     | `20971520`  |
 | `scan.dedupWindow`             | Re-use a recent scan result for the same digest instead of re-scanning                     | `1h`        |
+| `scan.retention`               | How long replaced and failed scans are kept. The latest scan of a stored image never expires | `720h`     |
 | `scan.insecureRegistry`        | Trivy pulls the scanned image from Dockyard's own `/v2` on localhost — plain HTTP unless `tls.mode` is set | `true` |
 
 ### TLS

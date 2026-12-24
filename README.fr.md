@@ -1,6 +1,6 @@
 <img src="./assets/brand/dockyard-app-icon.svg" alt="" width="64" height="64">
 
-# Dockyard — Registry Docker auto-hébergée
+# Dockyard
 
 [![CI](https://github.com/KGMA74/dockyard/actions/workflows/ci.yml/badge.svg)](https://github.com/KGMA74/dockyard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -8,160 +8,112 @@
 
 **[🇬🇧 English version](./README.md)**
 
-Un serveur Docker Registry V2 léger, écrit en Go. Livré sous forme d'un **binaire unique** avec une UI React embarquée — aucune dépendance externe en mode local.
-
-> Basé sur la spécification [Docker Registry HTTP API V2](https://distribution.github.io/distribution/spec/api/) — le même protocole qu'implémente [distribution/distribution](https://github.com/distribution/distribution).
+Un registre auto-hébergé pour vos **images Docker** et vos **librairies Maven et npm**. Un seul binaire Go, console web comprise : pas de base de données à installer, pas d'interface à déployer à part.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-fr-dark.png">
-  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts, de tags, stockage utilisé et blobs, dépôts poussés récemment, état du registre, commandes docker login/tag/push prêtes à copier et activité récente">
+  <img src="./assets/screenshots/overview-fr-light.png" alt="Vue d'ensemble de la console Dockyard : nombre de dépôts et de tags, stockage, blobs, dépôts poussés récemment, état du registre, commandes docker prêtes à copier et activité récente">
 </picture>
 
-## Fonctionnalités
+## Ce qu'il fait
 
-- **UI embarquée** — console React + Tailwind (shadcn/ui) : liste de démarrage pour les nouvelles installations, page Vulnérabilités pour tout le registre, scans et rapports à un clic de chaque tag, commandes de pull docker / podman / Kubernetes prêtes à copier, thème clair/sombre/système, localisation FR/EN
-- **Deux backends de stockage** — filesystem local ou tout stockage objet compatible S3 (RustFS, MinIO, AWS S3, …)
-- **Deux modes** — registry embarquée, ou proxy/mirror devant une registry existante
-- **Support multi-arch** — les manifest lists (index OCI) sont résolues par plateforme, vraie taille totale au lieu de 0
-- **Scan et politique de vulnérabilités** — scans Trivy à la demande ou à chaque push, rapports téléchargeables en PDF, CSV ou JSON ; refus optionnel de `docker pull` des images au-dessus d'un seuil de sévérité, avec une liste d'exceptions CVE qui expirent. La base de vulnérabilités est incluse dans l'image : les scans fonctionnent hors ligne / en environnement air-gapped ; la base Java (images contenant des jars) est téléchargée au démarrage, ou incluse elle aussi avec `--build-arg TRIVY_JAVA_DB=true`
-- **Comptes robots** — identifiants réservés au registre pour la CI et les clusters (`docker login -u robot+<nom>`), pusher ou reader, limités à des dépôts, avec expiration, révocables immédiatement
-- **Application des push signés** — rejette les push sans signature cosign valide, vérifiée côté serveur
-- **Garbage collection, politiques de rétention, réplication, quotas** — tous avec prévisualisation dry-run ; le GC fonctionne sur les backends local et S3
-- **Diff de tags, explorateur de layers, recherche serveur** — inspecter et comparer les images depuis l'UI
-- **Notifications in-app, journal d'audit, webhooks** — sur le même flux d'événements
-- **SSO** — tout fournisseur OpenID Connect (Authentik, Keycloak, Authelia, Entra ID…), configuré depuis la console avec test de connexion (ou via les values Helm, alors en lecture seule), rôles depuis les groupes, comptes créés à la première connexion, photo de profil du fournisseur (optionnelle) ; secrets CLI pour docker login
-- **Auth JWT** sur l'API admin, token auth Docker sur `/v2/*`, logs JSON structurés, tracing OpenTelemetry optionnel
-
-## Modes
-
-| Mode | Description |
+| | |
 |---|---|
-| `embedded` | Dockyard **est** la registry — stocke blobs et manifests lui-même |
-| `proxy` | Dockyard se place devant une registry existante et expose l'UI/API admin |
-| `mirror` | Cache pull-through : sert depuis le stockage local, va chercher les manquants sur `REGISTRY_URL` (write-through), accepte aussi les push directs |
+| **Images Docker** | L'API Registry V2 standard : `docker push` et `pull`, multi-arch, comparaison de tags, contenu des couches, export et import |
+| **Librairies** | Des dépôts Maven et npm privés pour `gradle publish`, `mvn deploy` et `npm publish`, avec les mêmes comptes et le même stockage que les images. [Guide](./LIBRARIES.fr.md) |
+| **Sécurité** | Scans Trivy à la demande ou au push, rapports en PDF, CSV ou JSON, pull bloqué au-dessus d'une sévérité, signatures cosign exigées au push |
+| **Accès** | Trois rôles limités à des motifs de dépôts, comptes robots qui expirent pour la CI, SSO avec tout fournisseur OpenID Connect, journal d'audit |
+| **Entretien** | Règles de rétention, garbage collection, quotas et nettoyage des scans périmés chaque nuit, avec un aperçu là où quelque chose peut être perdu |
+| **Intégrations** | Webhooks (Slack, Discord, JSON signé), réplication vers d'autres registres, métriques Prometheus, traces OpenTelemetry |
+| **Console** | En direct, en français et en anglais, claire ou sombre, avec des commandes et des fichiers à copier qui contiennent déjà l'adresse de votre registre |
+
+Les fichiers vont sur le disque local ou dans un bucket compatible S3. Dockyard peut aussi se placer devant un registre existant, en `proxy` ou en cache (`mirror`).
+
+### Nouveau : les librairies Maven et npm
+
+Dockyard fait maintenant pour vos librairies privées ce pour quoi on installe Nexus, sans deuxième serveur. Une version publiée ne change jamais, la lecture demande toujours un compte, et une [GitHub Action](./LIBRARIES.fr.md#github-actions) publie depuis n'importe quel dépôt en une étape.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/libraries-fr-dark.png">
+  <img src="./assets/screenshots/libraries-fr-light.png" alt="Page Librairies : paquets Maven et npm avec leur dernière version, et un guide avec les fichiers à coller pour Gradle, Maven, npm ou GitHub Actions">
+</picture>
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    docker(["docker · CI · Kubernetes"])
-    browser(["Navigateur"])
+![Architecture de Dockyard : Docker, Kubernetes, les outils de build, la CI et les personnes joignent un seul port ; le contrôle d'accès vérifie chaque requête ; le moteur sert les images et les librairies ; les fichiers vont sur disque ou S3, le reste dans SQLite ; les événements déclenchent scans, webhooks, réplicas et console](./assets/architecture.fr.svg)
 
-    subgraph dockyard["Dockyard"]
-        v2["/v2 — API Registry<br/>jetons · rôles · blocage au pull · cosign"]
-        console["Console web + /api/admin<br/>sessions JWT · SSO · temps réel"]
-        engine["Moteur de registre<br/>embedded · proxy · mirror"]
-        db[("SQLite<br/>comptes · scans · politiques · audit")]
-        hub(["Bus d'événements"])
-        scan["Répartiteur de scans<br/>sous-processus trivy"]
-        jobs["GC · rétention · réplication<br/>quotas · webhooks"]
-    end
+- **Une règle pour toutes les entrées.** Le dépôt autorisé est calculé par le même code que le dépôt servi, pour `/v2`, `/maven` et `/npm`.
+- **Un seul format de stockage.** Une version de librairie est un manifeste OCI, comme une image. La déduplication, S3, les quotas et le garbage collection valent pour les deux.
+- **Un seul réplica.** Les comptes, les scans, les politiques et le journal d'audit sont dans SQLite, sur le volume : Dockyard ne se met pas à l'échelle horizontalement.
 
-    upstream["Registre amont<br/>modes proxy / mirror"]
-    storage[("Stockage des blobs<br/>disque local ou S3")]
-    oidc["Fournisseur OIDC"]
-    ghcr["ghcr.io<br/>bases de trivy"]
-    remote["Autres registres<br/>destinataires des webhooks"]
-
-    docker --> v2
-    browser --> console
-    v2 --> engine
-    console --> engine
-    console --> db
-    console -.-> oidc
-    engine -.-> upstream
-    engine --> storage
-    storage ~~~ upstream
-    engine --> hub
-    hub --> scan
-    hub --> jobs
-    scan -->|"tire l'image avec un jeton par scan"| v2
-    scan -.->|"mise à jour des bases, sans identifiants"| ghcr
-    jobs --> remote
-```
-
-- **Un seul processus.** Le protocole de registre, la console et son API, et les tâches de fond tournent dans le même binaire Go. Les blobs et manifests vont dans le stockage configuré ; comptes, sessions, résultats de scans, politiques et journal d'audit dans une base SQLite embarquée.
-- **`/v2`** parle le protocole Docker Registry avec `docker`, les runners CI et Kubernetes. Chaque requête passe par l'authentification par jeton (`/v2/token`), le contrôle du rôle et des motifs de dépôts, puis le blocage des images vulnérables et la vérification des signatures, avant d'atteindre le moteur de registre. En modes `proxy` et `mirror`, le moteur relaie vers le registre amont.
-- **Les événements** (push, suppression, scan, GC…) pilotent le reste : scan au push, réplication, webhooks et notifications en direct dans la console.
-- **Le scan** lance Trivy en sous-processus. Trivy tire l'image depuis Dockyard sur `localhost`, avec un jeton de courte durée limité à ce dépôt. Ses bases de vulnérabilités sont mises à jour depuis ghcr.io, sans aucun identifiant.
-
-## Démarrage rapide
-
-**Prérequis :** Go 1.26+, Node.js 22+ (pour builder l'UI), Docker.
+## Démarrer
 
 ```bash
-cp .env.example .env   # ajuster les valeurs si nécessaire
-
-# Terminal 1 — serveur Go
-make run
-
-# Terminal 2 — serveur Vite avec hot reload (proxifie /api → Go)
-make ui-dev
+docker run -d --name dockyard -p 8080:8080 -v dockyard-data:/data \
+  -e REGISTRY_STORAGE_PATH=/data \
+  -e AUTH_USERNAME=admin -e AUTH_PASSWORD=changeme123 \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  ghcr.io/kgma74/dockyard:latest
 ```
 
-Ouvrir `http://localhost:5173` pour l'UI avec hot reload, ou `http://localhost:<PORT>` pour l'UI embarquée.
-
-**Binaire de production :** `make release` (build l'UI puis l'embarque dans `dockyard.exe`). Voir les [cibles du Makefile](./API.md#makefile) pour le détail étape par étape.
-
-**Docker :**
-
-```bash
-docker pull ghcr.io/kgma74/dockyard:latest
-docker run -p 8080:8080 --env-file .env ghcr.io/kgma74/dockyard:latest
-```
-
-**Helm :**
+Ouvrez `http://localhost:8080`, connectez-vous et changez le mot de passe. Sur Kubernetes :
 
 ```bash
 helm upgrade --install dockyard oci://ghcr.io/kgma74/charts/dockyard \
-  --namespace registry --create-namespace \
-  --set auth.password=changeme
+  --namespace registry --create-namespace --set auth.password=changeme123
 ```
 
-Voir `helm/dockyard/values.yaml` pour l'ensemble des options. Un module Terraform (`terraform/`) provisionne un bucket S3 + un utilisateur IAM scopé et déploie ce chart en un `terraform apply` — voir `terraform/README.md`.
+Le [README du chart](./helm/dockyard/README.md) liste ses valeurs, et [`terraform/`](./terraform/README.md) crée un bucket S3 et déploie le chart d'un coup.
 
-## Configuration
-
-```env
-PORT=8080
-REGISTRY_MODE=embedded          # embedded | proxy | mirror
-
-REGISTRY_STORAGE_BACKEND=local  # local | s3
-REGISTRY_STORAGE_PATH=./data/registry
-
-# S3 / MinIO / RustFS (quand REGISTRY_STORAGE_BACKEND=s3)
-S3_ENDPOINT=http://rustfs:9000
-S3_ACCESS_KEY=votre-access-key
-S3_SECRET_KEY=votre-secret-key
-S3_BUCKET=dockyard-registry
-S3_REGION=us-east-1
-S3_SECURE=false
-
-AUTH_USERNAME=admin
-AUTH_PASSWORD=changeme123       # mot de passe initial (premier démarrage uniquement)
-JWT_SECRET=changez-moi-pour-une-longue-chaine-aleatoire
-
-# Auth sur /v2/* — token auth Docker + fallback Basic. Activée par défaut ; false = registry ouverte (dev uniquement).
-V2_AUTH_ENABLED=true
-```
-
-Le bucket du backend S3 est créé automatiquement au premier démarrage s'il n'existe pas. Le garbage collection fonctionne sur les deux backends (les identifiants S3 doivent avoir `s3:ListBucket`) ; seule la vue de debug de l'arbre de stockage est réservée au backend local.
-
-Single sign-on, lecture publique (pull anonyme), rate limiting, proxys de confiance, CORS, TLS natif, Prometheus/OpenTelemetry, scan Trivy, application cosign, et identifiants upstream proxy/mirror sont documentés dans la **[référence de configuration complète](./CONFIGURATION.md)** (en anglais).
-
-## Authentification
-
-Les comptes vivent en SQLite avec trois rôles — **admin**, **pusher**, **reader** — et des globs `repo_patterns` optionnels restreignant un utilisateur aux repositories correspondants. `/api/admin/*` utilise des JWT courts (15 min, renouvelés via un refresh token tournant de 30 jours) ; `/v2/*` utilise le token dance propre à Docker (`docker login` contre `/v2/token`, Basic auth en fallback) et respecte les mêmes rôles.
+### Pousser et tirer une image
 
 ```bash
-docker login localhost:8080 -u admin -p changeme123
-docker push localhost:8080/monimage:latest
+docker login localhost:8080 -u admin
+docker tag mon-image:latest localhost:8080/mon-equipe/mon-image:1.0.0
+docker push localhost:8080/mon-equipe/mon-image:1.0.0
+
+docker pull localhost:8080/mon-equipe/mon-image:1.0.0
 ```
 
-> **Docker Desktop sur Windows/Mac :** utiliser `host.docker.internal` au lieu de `localhost`, et l'ajouter aux `insecure-registries` dans `Settings → Docker Engine`.
+Docker Desktop sur Windows et Mac : utilisez `host.docker.internal:8080` au lieu de `localhost:8080`, et ajoutez-le aux `insecure-registries` dans *Settings → Docker Engine*.
 
-Les exemples complets de login/refresh/changement de mot de passe et la référence complète des API admin + registry sont dans **[API.md](./API.md)** (en anglais).
+### Publier et installer une librairie
 
-## License
+Activez la fonction avec `PACKAGES_ENABLED=true` et `PACKAGES_PUBLIC_URL=https://registry.example.com`, puis indiquez le registre à l'outil de build :
 
-MIT — voir [LICENSE](./LICENSE).
+```bash
+./gradlew publish      # ou : mvn deploy, npm publish
+```
+
+```kotlin
+dependencies { implementation("com.example:ma-librairie:1.0.0") }
+```
+
+Les fichiers complets pour Gradle, Maven, npm et GitHub Actions sont dans **[LIBRARIES.fr.md](./LIBRARIES.fr.md)**, et dans la console avec votre adresse déjà remplie.
+
+## Documentation
+
+| | |
+|---|---|
+| [CONFIGURATION.md](./CONFIGURATION.md) | Tous les réglages, par thème (en anglais) |
+| [LIBRARIES.fr.md](./LIBRARIES.fr.md) | Publier et installer des librairies Maven et npm |
+| [API.md](./API.md) | API d'administration, API du registre, `dockyard-cli`, Makefile (en anglais) |
+| [`api/openapi.yaml`](./api/openapi.yaml) | Le contrat de l'API d'administration (OpenAPI 3) |
+| [Chart Helm](./helm/dockyard/README.md), [Terraform](./terraform/README.md) | Déploiement (en anglais) |
+
+## Développer
+
+Il faut Go 1.26+ et Node.js 22+.
+
+```bash
+cp .env.example .env
+make run       # serveur sur :8080, lit .env
+make ui-dev    # console avec rechargement à chaud sur :5173
+make test lint
+```
+
+`make release` construit la console et l'embarque dans le binaire.
+
+## Licence
+
+MIT, voir [LICENSE](./LICENSE).

@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" width="1440" height="850" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Dockyard architecture</title>
+  <desc id="d">Docker, CI pipelines, build tools, Kubernetes and people reach Dockyard on one port. Every request passes the access layer: accounts, robots, single sign-on, roles and repository patterns. The registry engine then serves images on /v2 and libraries on /maven and /npm. Files go to the local disk or an S3 bucket; accounts, scans, policies and the audit log go to an embedded SQLite database. Events drive Trivy scans, replication, webhooks and the live console. Every night, retention, garbage collection and cleanup run. An upstream registry is used in proxy and mirror modes.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748B"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563EB"/></marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7C3AED"/></marker>
+    <filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.10"/></filter>
+    <style>
+      .card { fill: #FFFFFF; stroke: #CBD5E1; stroke-width: 1.6; filter: url(#s); }
+      .client { stroke: #94A3B8; } .ours { stroke: #2563EB; } .ext { stroke: #F97316; }
+      .t { font-size: 14px; font-weight: 600; fill: #0F172A; } .tb { font-size: 17px; font-weight: 700; fill: #0F172A; }
+      .s { font-size: 11.5px; fill: #64748B; } .l { font-size: 11.5px; fill: #475569; }
+      .lane { font-size: 12px; font-weight: 700; fill: #64748B; }
+      .pill { fill: #EFF6FF; stroke: #BFDBFE; } .pt { font-size: 11.5px; fill: #1E40AF; }
+      .new { fill: #F0FDF4; stroke: #86EFAC; } .nt { font-size: 11.5px; fill: #166534; }
+      .host { fill: #F1F5F9; stroke: #CBD5E1; } .ht { font-size: 11.5px; fill: #334155; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+      .e { stroke: #64748B; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+      .eb { stroke: #2563EB; stroke-width: 1.8; fill: none; marker-end: url(#ab); stroke-dasharray: 7 5; animation: f .9s linear infinite; }
+      .ev { stroke: #7C3AED; stroke-width: 1.6; fill: none; marker-end: url(#av); stroke-dasharray: 5 4; animation: f 1.1s linear infinite; }
+      .od { stroke: #94A3B8; stroke-width: 1.5; fill: none; marker-end: url(#a); stroke-dasharray: 4 4; }
+      .i { fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .step { font-size: 12px; font-weight: 600; fill: #94A3B8; } .tok { stroke: #FFFFFF; stroke-width: 2.2; }
+      @keyframes f { to { stroke-dashoffset: -18; } }
+      @media (prefers-reduced-motion: reduce) { .eb, .ev { animation: none; } .toks { display: none; } }
+    </style>
+  </defs>
+  <rect width="1440" height="850" rx="18" fill="#F8FAFC"/>
+  <text x="40" y="50" font-size="22" font-weight="700" fill="#0F172A">Dockyard</text>
+  <text x="40" y="73" class="s">Images and libraries, on your own server: one binary, one port, one volume.</text>
+  <text x="860" y="50" class="s">A push, step by step:</text>
+  <text x="988" y="50" class="step">1 push<set attributeName="fill" to="#2563EB" begin="tA.begin" end="tA.end"/></text>
+  <text x="1044" y="50" class="step">2 rights<set attributeName="fill" to="#2563EB" begin="tB.begin" end="tB.end"/></text>
+  <text x="1110" y="50" class="step">3 storage<set attributeName="fill" to="#EA580C" begin="tC.begin" end="tC.end+0.8s"/></text>
+  <text x="1184" y="50" class="step">4 scan<set attributeName="fill" to="#7C3AED" begin="tD.begin" end="tD.end+0.8s"/></text>
+  <text x="1240" y="50" class="step">5 webhook<set attributeName="fill" to="#7C3AED" begin="tE.begin" end="tE.end+0.8s"/></text>
+  <g transform="translate(860 63)">
+    <rect width="11" height="11" rx="3" fill="#FFF" stroke="#2563EB" stroke-width="1.6"/><text x="17" y="10" class="s">Dockyard</text>
+    <rect x="86" width="11" height="11" rx="3" fill="#FFF" stroke="#F97316" stroke-width="1.6"/><text x="103" y="10" class="s">Outside</text>
+    <path d="M170 6 H200" class="ev"/><text x="207" y="10" class="s">Event</text>
+    <path d="M280 6 H310" class="od"/><text x="317" y="10" class="s">Depends on the setup</text>
+  </g>
+  <text x="40" y="112" class="lane">Who uses it</text>
+  <text x="300" y="112" class="lane">One port</text>
+  <text x="1150" y="112" class="lane">Around it</text>
+  <rect x="40" y="130" width="230" height="78" rx="12" class="card client"/>
+  <g transform="translate(56 146)" class="i"><path d="M3 13h18c-.5 4-3.5 7-8.5 7C7.5 20 4 17.5 3 13z"/><path d="M5 13v-3h3v3M8 13v-3h3v3M11 13v-3h3v3M8 10V7h3v3M11 10V7h3v3"/></g>
+  <text x="92" y="159" class="t">Docker, podman, buildx</text>
+  <text x="92" y="178" class="s">push and pull images</text>
+  <rect x="40" y="228" width="230" height="78" rx="12" class="card client"/>
+  <g transform="translate(56 244)" class="i"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><circle cx="12" cy="12" r="3"/><path d="M12 5v4M12 15v4M6 8.5l3.5 2M14.5 13.5l3.5 2M18 8.5l-3.5 2M9.5 13.5L6 15.5"/></g>
+  <text x="92" y="257" class="t">Kubernetes</text>
+  <text x="92" y="276" class="s">image pull secret</text>
+  <rect x="40" y="326" width="230" height="78" rx="12" class="card client"/>
+  <g transform="translate(56 342)" class="i"><path d="M5 4v16M9 4v16M13 5l5 15"/><path d="M3 20h18"/></g>
+  <text x="92" y="355" class="t">Gradle, Maven, npm</text>
+  <text x="92" y="374" class="s">publish and install</text>
+  <rect x="40" y="424" width="230" height="78" rx="12" class="card client"/>
+  <g transform="translate(56 440)" class="i"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-3 4-9.5 5"/></g>
+  <text x="92" y="453" class="t">CI pipelines</text>
+  <text x="92" y="472" class="s">robot account, publish action</text>
+  <rect x="40" y="522" width="230" height="78" rx="12" class="card client"/>
+  <g transform="translate(56 538)" class="i"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01"/></g>
+  <text x="92" y="551" class="t">People</text>
+  <text x="92" y="570" class="s">console in the browser</text>
+  <rect x="300" y="130" width="190" height="470" rx="12" class="card ours"/>
+  <text x="316" y="156" class="t">HTTP(S)</text>
+  <text x="316" y="582" class="s">own TLS, ACME or ingress</text>
+  <rect x="312" y="185" width="166" height="22" rx="11" class="host"/><text x="395" y="200" class="ht" text-anchor="middle">/v2</text>
+  <rect x="312" y="212" width="166" height="22" rx="11" class="host"/><text x="395" y="227" class="ht" text-anchor="middle">/v2/token</text>
+  <rect x="312" y="341" width="166" height="22" rx="11" class="host"/><text x="395" y="356" class="ht" text-anchor="middle">/maven</text>
+  <rect x="312" y="368" width="166" height="22" rx="11" class="host"/><text x="395" y="383" class="ht" text-anchor="middle">/npm</text>
+  <rect x="312" y="497" width="166" height="22" rx="11" class="host"/><text x="395" y="512" class="ht" text-anchor="middle">/api/admin</text>
+  <rect x="312" y="524" width="166" height="22" rx="11" class="host"/><text x="395" y="539" class="ht" text-anchor="middle">/</text>
+  <path d="M270 169 C 290 169, 290 190, 310 190" class="eb"/>
+  <path d="M270 267 C 292 267, 288 203, 310 203" class="e"/>
+  <path d="M270 365 H298" class="e"/>
+  <path d="M270 463 C 292 463, 288 385, 310 385" class="e"/>
+  <path d="M270 561 C 292 561, 288 535, 310 535" class="e"/>
+  <rect x="515" y="128" width="600" height="652" rx="16" fill="#EFF6FF" fill-opacity=".55" stroke="#93C5FD" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="533" y="152" class="lane" fill="#1D4ED8">One Go binary</text>
+  <rect x="532" y="166" width="200" height="300" rx="14" class="card ours"/>
+  <g transform="translate(546 180)" class="i"><path d="M12 3l8 3v6c0 4.6-3.4 8.2-8 9-4.6-.8-8-4.4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></g><text x="580" y="198" class="tb">Access</text>
+  <text x="548" y="222" class="s">the same rules everywhere</text>
+  <rect x="546" y="238" width="172" height="24" rx="12" class="pill"/><text x="632" y="254" class="pt" text-anchor="middle">Docker tokens, Basic, JWT</text>
+  <rect x="546" y="273" width="172" height="24" rx="12" class="pill"/><text x="632" y="289" class="pt" text-anchor="middle">single sign-on (OIDC)</text>
+  <rect x="546" y="308" width="172" height="24" rx="12" class="pill"/><text x="632" y="324" class="pt" text-anchor="middle">roles + repository patterns</text>
+  <rect x="546" y="343" width="172" height="24" rx="12" class="pill"/><text x="632" y="359" class="pt" text-anchor="middle">robots that expire</text>
+  <rect x="546" y="378" width="172" height="24" rx="12" class="pill"/><text x="632" y="394" class="pt" text-anchor="middle">rate limits</text>
+  <rect x="546" y="413" width="172" height="24" rx="12" class="pill"/><text x="632" y="429" class="pt" text-anchor="middle">audit log</text>
+  <path d="M490 316 H530" class="eb"/>
+  <path d="M732 316 H776" class="eb"/>
+  <rect x="778" y="166" width="320" height="300" rx="14" class="card ours"/>
+  <g transform="translate(792 180)" class="i"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></g><text x="826" y="198" class="tb">Registry engine</text>
+  <text x="794" y="222" class="s">embedded, proxy, mirror</text>
+  <rect x="792" y="238" width="142" height="24" rx="12" class="pill"/><text x="863" y="254" class="pt" text-anchor="middle">Docker images (V2)</text>
+  <rect x="940" y="238" width="142" height="24" rx="12" class="pill"/><text x="1011" y="254" class="pt" text-anchor="middle">multi-arch</text>
+  <rect x="792" y="269" width="142" height="24" rx="12" class="new"/><text x="863" y="285" class="nt" text-anchor="middle">Maven libraries</text>
+  <rect x="940" y="269" width="142" height="24" rx="12" class="new"/><text x="1011" y="285" class="nt" text-anchor="middle">npm libraries</text>
+  <rect x="792" y="300" width="142" height="24" rx="12" class="pill"/><text x="863" y="316" class="pt" text-anchor="middle">cosign signatures</text>
+  <rect x="940" y="300" width="142" height="24" rx="12" class="pill"/><text x="1011" y="316" class="pt" text-anchor="middle">pull blocking</text>
+  <rect x="792" y="331" width="142" height="24" rx="12" class="pill"/><text x="863" y="347" class="pt" text-anchor="middle">quotas</text>
+  <rect x="940" y="331" width="142" height="24" rx="12" class="pill"/><text x="1011" y="347" class="pt" text-anchor="middle">export, import</text>
+  <text x="794" y="388" class="l">One storage format: an image and a library version</text>
+  <text x="794" y="407" class="l">are both a manifest and its files, stored once.</text>
+  <text x="794" y="432" class="l">Published library files never change.</text>
+  <rect x="532" y="494" width="200" height="92" rx="12" class="card ours"/>
+  <g transform="translate(548 510)" class="i"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01"/></g>
+  <text x="584" y="523" class="t">Console</text>
+  <text x="584" y="542" class="s">React, in the binary</text>
+  <text x="584" y="559" class="s">live, EN / FR</text>
+  <rect x="532" y="632" width="200" height="126" rx="12" class="card ours"/>
+  <g transform="translate(548 648)" class="i"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+  <text x="584" y="661" class="t">SQLite</text>
+  <text x="584" y="680" class="s">accounts, sessions</text>
+  <text x="584" y="697" class="s">scans, policies</text>
+  <text x="584" y="714" class="s">library index, audit</text>
+  <rect x="778" y="494" width="320" height="58" rx="12" class="card ours"/>
+  <g transform="translate(794 510)" class="i"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></g>
+  <text x="830" y="523" class="t">Events</text>
+  <text x="830" y="542" class="s">push, delete, library, scan, quota</text>
+  <rect x="778" y="582" width="152" height="176" rx="12" class="card ours"/>
+  <g transform="translate(794 598)" class="i"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8V4M9 5l3-1 3 1M3 11h4M17 11h4M3 18l4-1M21 18l-4-1"/></g>
+  <text x="830" y="611" class="t">Scanner</text>
+  <text x="830" y="630" class="s">Trivy</text>
+  <text x="830" y="647" class="s">on demand</text>
+  <text x="830" y="664" class="s">or on push</text>
+  <text x="794" y="702" class="l">a token per scan,</text><text x="794" y="718" class="l">one repository only</text>
+  <rect x="946" y="582" width="152" height="176" rx="12" class="card ours"/>
+  <g transform="translate(962 598)" class="i"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></g>
+  <text x="998" y="611" class="t">Every night</text>
+  <text x="962" y="636" class="l">1. retention</text>
+  <text x="962" y="655" class="l">2. garbage collection</text>
+  <text x="962" y="674" class="l">3. abandoned uploads</text>
+  <text x="962" y="693" class="l">4. outdated scans</text>
+  <text x="962" y="712" class="l">5. Trivy cache</text>
+  <path d="M632 494 V468" class="e"/>
+  <path d="M755 440 V695 H734" class="e"/>
+  <path d="M778 440 H755" stroke="#64748B" stroke-width="1.6"/>
+  <path d="M938 466 V492" class="ev"/>
+  <path d="M854 552 V580" class="ev"/>
+  <rect x="1150" y="130" width="250" height="92" rx="12" class="card ext"/>
+  <g transform="translate(1166 146)" class="i"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+  <text x="1202" y="159" class="t">Storage</text>
+  <text x="1202" y="178" class="s">local disk, or S3 bucket</text>
+  <text x="1202" y="195" class="s">images and libraries</text>
+  <rect x="1150" y="246" width="250" height="72" rx="12" class="card ext"/>
+  <g transform="translate(1166 262)" class="i"><rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/><path d="M7 7h.01M7 17h.01"/></g>
+  <text x="1202" y="275" class="t">Upstream registry</text>
+  <text x="1202" y="294" class="s">proxy and mirror modes</text>
+  <rect x="1150" y="342" width="250" height="72" rx="12" class="card ext"/>
+  <g transform="translate(1166 358)" class="i"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5L20 3M16 7l3 3"/></g>
+  <text x="1202" y="371" class="t">Identity provider</text>
+  <text x="1202" y="390" class="s">Keycloak, Authentik, Entra…</text>
+  <rect x="1150" y="494" width="250" height="58" rx="12" class="card ext"/>
+  <g transform="translate(1166 510)" class="i"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></g>
+  <text x="1202" y="523" class="t">Webhooks</text>
+  <text x="1202" y="542" class="s">Slack, Discord, your CI</text>
+  <rect x="1150" y="572" width="250" height="58" rx="12" class="card ext"/>
+  <g transform="translate(1166 588)" class="i"><rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/><path d="M7 7h.01M7 17h.01"/></g>
+  <text x="1202" y="601" class="t">Replicas</text>
+  <text x="1202" y="620" class="s">images copied on push</text>
+  <rect x="1150" y="682" width="250" height="72" rx="12" class="card ext"/>
+  <g transform="translate(1166 698)" class="i"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8V4M9 5l3-1 3 1M3 11h4M17 11h4M3 18l4-1M21 18l-4-1"/></g>
+  <text x="1202" y="711" class="t">Trivy databases</text>
+  <text x="1202" y="730" class="s">refreshed twice a day</text>
+  <path d="M1098 176 H1148" class="eb"/>
+  <path d="M1098 282 H1148" class="od"/>
+  <path d="M700 166 V120 H1128 V378 H1148" class="od"/>
+  <path d="M1098 523 H1148" class="ev"/>
+  <path d="M1098 540 H1124 V601 H1148" class="ev"/>
+  <path d="M854 758 V772 H1130 V718 H1148" class="od"/>
+  <text x="40" y="640" class="lane">What you run</text>
+  <text x="40" y="668" class="t">One container</text><text x="40" y="685" class="s">Docker, Helm chart or Terraform</text>
+  <text x="40" y="710" class="t">One volume</text><text x="40" y="727" class="s">the database, and the files without S3</text>
+  <text x="40" y="752" class="t">One replica</text><text x="40" y="769" class="s">SQLite and the locks live in the process</text>
+  <text x="40" y="820" class="s">Libraries need the embedded mode. Prometheus metrics on /metrics, OpenTelemetry traces if an endpoint is set.</text>
+  <g class="toks">
+    <circle r="6.5" fill="#2563EB" class="tok" opacity="0"><set attributeName="opacity" to="1" begin="tA.begin" end="tA.end"/><animateMotion id="tA" dur="1.8s" begin="0.6s; tE.end+1.8s" path="M270 169 C 290 169, 290 190, 310 190 H395 L490 316 H532" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"/></circle>
+    <circle r="6.5" fill="#2563EB" class="tok" opacity="0"><set attributeName="opacity" to="1" begin="tB.begin" end="tB.end"/><animateMotion id="tB" dur="1.5s" begin="tA.end" path="M532 316 H778" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"/></circle>
+    <circle r="6.5" fill="#EA580C" class="tok" opacity="0"><set attributeName="opacity" to="1" begin="tC.begin" end="tC.end"/><animateMotion id="tC" dur="1.6s" begin="tB.end" path="M778 316 H940 V176 H1148" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"/></circle>
+    <circle r="6.5" fill="#7C3AED" class="tok" opacity="0"><set attributeName="opacity" to="1" begin="tD.begin" end="tD.end"/><animateMotion id="tD" dur="1.4s" begin="tC.end+0.4s" path="M938 440 V523 H854 V582" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"/></circle>
+    <circle r="6.5" fill="#7C3AED" class="tok" opacity="0"><set attributeName="opacity" to="1" begin="tE.begin" end="tE.end"/><animateMotion id="tE" dur="1.1s" begin="tD.end+0.3s" path="M938 523 H1148" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"/></circle>
+  </g>
+</svg>
