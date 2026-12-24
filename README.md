@@ -8,7 +8,9 @@
 
 **[🇫🇷 Version française](./README.fr.md)**
 
-A self-hosted registry for your **Docker images** and your **Maven and npm libraries**. One Go binary with its web console inside: no database to install, no separate UI to deploy.
+**Dockyard is a self-hosted artifact registry.** It stores, secures and serves what your teams build: Docker images, Maven libraries and npm packages.
+
+It covers the whole path of an artifact, from the CI job that publishes it to the server that pulls it: who may publish and read, and who is told. Images also get vulnerability scans, signature checks, retention and replication. One set of accounts, one storage, one console, in a single Go binary with no database to install.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-en-dark.png">

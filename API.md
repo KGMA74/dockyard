@@ -1,6 +1,6 @@
 # API reference
 
-Endpoint reference for the admin API, the Docker Registry V2 API, `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
+Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
 
 The machine-readable contract is [`api/openapi.yaml`](./api/openapi.yaml) (OpenAPI 3): request and response schemas for every admin endpoint. The console's TypeScript types are generated from it, and CI fails when they drift apart.
 

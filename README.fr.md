@@ -8,7 +8,9 @@
 
 **[🇬🇧 English version](./README.md)**
 
-Un registre auto-hébergé pour vos **images Docker** et vos **librairies Maven et npm**. Un seul binaire Go, console web comprise : pas de base de données à installer, pas d'interface à déployer à part.
+**Dockyard est un registre d'artefacts auto-hébergé.** Il range, protège et distribue ce que vos équipes construisent : images Docker, librairies Maven et paquets npm.
+
+Il couvre tout le parcours d'un artefact, du job de CI qui le publie au serveur qui le tire : qui peut publier et lire, et qui est prévenu. Les images ont en plus le scan de vulnérabilités, la vérification des signatures, la rétention et la réplication. Les mêmes comptes, le même stockage et la même console, dans un seul binaire Go, sans base de données à installer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/overview-fr-dark.png">

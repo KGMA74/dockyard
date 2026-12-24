@@ -33,7 +33,7 @@ func printBanner(cfg *config.Config) {
 		cyan + "  ██║  ██║██║   ██║██║     ██╔═██╗   ╚██╔╝  ██╔══██║██╔══██╗██║  ██║" + reset + "\n" +
 		cyan + "  ██████╔╝╚██████╔╝╚██████╗██║  ██╗   ██║   ██║  ██║██║  ██║██████╔╝" + reset + "\n" +
 		cyan + "  ╚═════╝  ╚═════╝  ╚═════╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ " + reset + "\n" +
-		gray + "  Self-hosted Docker Registry V2" + reset + "\n" +
+		gray + "  Self-hosted registry for Docker images, Maven and npm libraries" + reset + "\n" +
 		"\n" +
 		gray + "  ┌───────────────────────────────────────────────────────────┐" + reset + "\n" +
 		row("version", version.Version) +

@@ -27,7 +27,7 @@
   </defs>
   <rect width="1440" height="850" rx="18" fill="#F8FAFC"/>
   <text x="40" y="50" font-size="22" font-weight="700" fill="#0F172A">Dockyard</text>
-  <text x="40" y="73" class="s">Images et librairies, sur votre serveur : un binaire, un port, un volume.</text>
+  <text x="40" y="73" class="s">Registre d'artefacts auto-hébergé : images Docker, librairies Maven et paquets npm.</text>
   <text x="860" y="50" class="s">Un push, pas à pas :</text>
   <text x="980" y="50" class="step">1 push<set attributeName="fill" to="#2563EB" begin="tA.begin" end="tA.end"/></text>
   <text x="1036" y="50" class="step">2 droits<set attributeName="fill" to="#2563EB" begin="tB.begin" end="tB.end"/></text>

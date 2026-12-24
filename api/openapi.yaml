@@ -2,7 +2,8 @@ openapi: 3.0.3
 info:
   title: Dockyard Admin API
   description: |
-    Administration API of Dockyard, a self-hosted Docker Registry V2.
+    Administration API of Dockyard, a self-hosted artifact registry for
+    Docker images, Maven libraries and npm packages.
 
     Authentication: obtain an access token (15 min) plus a rotating refresh
     token via `POST /api/admin/auth/login`, then send

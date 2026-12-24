@@ -1,6 +1,6 @@
 # Dockyard
 
-A self-hosted registry for Docker images and for Maven and npm libraries, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
+A self-hosted artifact registry for Docker images, Maven libraries and npm packages, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
 
 ## TL;DR
 
