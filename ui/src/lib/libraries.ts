@@ -1,13 +1,16 @@
 // Everything the console knows about library names and build tool snippets.
 // Pure functions: the guides, the library page and their tests share them.
 
-export type LibraryFormat = 'maven' | 'npm'
+export type LibraryFormat = 'maven' | 'npm' | 'pypi' | 'cargo'
+export const FORMATS: LibraryFormat[] = ['maven', 'npm', 'pypi', 'cargo']
 
 /** What people call the library stored in `repo`; null for an image.
  *  Mirrors reference.PackageFromRepo on the server. */
 export function libraryName(repo: string): string | null {
   const [root, format, ...rest] = repo.split('/')
-  if (root !== 'pkg' || rest.length < 2) return null
+  if (root !== 'pkg') return null
+  if ((format === 'pypi' || format === 'cargo') && rest.length === 1 && rest[0]) return rest[0]
+  if (rest.length < 2) return null
   if (format === 'maven') return `${rest.slice(0, -1).join('.')}:${rest[rest.length - 1]}`
   if (format === 'npm' && rest[0] === 'plain' && rest.length === 2) return rest[1]
   if (format === 'npm' && rest[0] === 'scoped' && rest.length === 3) return `@${rest[1]}/${rest[2]}`
@@ -19,12 +22,17 @@ export function repoLabel(repo: string): string {
   return libraryName(repo) ?? repo
 }
 
-export type Tool = 'gradle' | 'maven' | 'npm' | 'actions'
+/** Whether a version is a pre-release, which nobody gets without asking. */
+export function isPrerelease(format: LibraryFormat, version: string): boolean {
+  return format === 'pypi' ? /\d(a|b|rc)\d|\.dev\d/.test(version) : version.includes('-')
+}
+
+export type Tool = 'gradle' | 'maven' | 'npm' | 'pypi' | 'cargo' | 'actions'
 export type Direction = 'publish' | 'install'
 
 /** One step of a guide: `id` names its sentence in the translations. */
 export interface Step {
-  id: 'credentials' | 'npmCredentials' | 'configure' | 'settings' | 'run' | 'dependency' | 'secrets' | 'workflow'
+  id: 'credentials' | 'npmCredentials' | 'pypiCredentials' | 'pipCredentials' | 'cargoCredentials' | 'cargoRegistry' | 'pipNoCache' | 'uv' | 'configure' | 'settings' | 'run' | 'dependency' | 'secrets' | 'workflow'
   file?: string
   code: string
   /** A command to run, as opposed to a file to edit. */
@@ -38,7 +46,7 @@ export interface GuideContext {
   group: string
   scope: string
   /** Public registries this server caches: guides then go through it. */
-  cached?: { maven: boolean; npm: boolean }
+  cached?: { maven: boolean; npm: boolean; pypi: boolean }
 }
 
 const EXPORTS = `export DOCKYARD_USER='robot+<name>'
@@ -46,6 +54,14 @@ export DOCKYARD_TOKEN='<secret>'`
 
 const NPM_AUTH = `${EXPORTS}
 export DOCKYARD_NPM_AUTH=$(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)`
+
+const CARGO_AUTH = `${EXPORTS}
+export CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"`
+
+/** "https://host:port" → "host:port", what a .netrc wants without the port. */
+function hostname(url: string): string {
+  return new URL(url).hostname
+}
 
 const MAVEN_SETTINGS = `<settings>
   <servers>
@@ -81,6 +97,31 @@ ${host}/cache/npm/:_auth=\${DOCKYARD_NPM_AUTH}
 ` : ''
   return `${publicLibraries}${scope}:registry=${url}/npm/
 ${host}/npm/:_auth=\${DOCKYARD_NPM_AUTH}`
+}
+
+/** pip takes the highest version among all its indexes. Without the cache,
+ *  which refuses names published here, only one index is safe. */
+function pipIndexes({ url, cached }: GuideContext): string {
+  return cached?.pypi
+    ? `--index-url ${url}/pypi/simple/
+--extra-index-url ${url}/cache/pypi/simple/`
+    : `--index-url ${url}/pypi/simple/`
+}
+
+/** uv stops at the first index that has a package: ours comes first. */
+function uvIndexes({ url, cached }: GuideContext): string {
+  return `[[tool.uv.index]]
+name = "dockyard"
+url = "${url}/pypi/simple/"${
+    cached?.pypi
+      ? `
+
+[[tool.uv.index]]
+name = "public"
+url = "${url}/cache/pypi/simple/"
+default = true`
+      : ''
+  }`
 }
 
 export function guideSteps(tool: Tool, direction: Direction, ctx: GuideContext): Step[] {
@@ -177,6 +218,46 @@ dependencies {
         ...npmSetup,
         { id: 'run', code: direction === 'publish' ? 'npm publish' : `npm install ${scope}/my-library`, shell: true },
       ]
+    case 'pypi':
+      return direction === 'publish'
+        ? [
+            {
+              id: 'pypiCredentials',
+              code: `export TWINE_REPOSITORY_URL=${url}/pypi/
+export TWINE_USERNAME='robot+<name>'
+export TWINE_PASSWORD='<secret>'`,
+              shell: true,
+            },
+            { id: 'run', code: 'python -m build && twine upload dist/*', shell: true },
+          ]
+        : [
+            {
+              id: 'pipCredentials',
+              file: '~/.netrc',
+              code: `machine ${hostname(url)}
+login robot+<name>
+password <secret>`,
+            },
+            { id: ctx.cached?.pypi ? 'configure' : 'pipNoCache', file: 'requirements.txt', code: pipIndexes(ctx) + '\n\nmy-library==1.0.0' },
+            { id: 'run', code: 'pip install -r requirements.txt', shell: true },
+            { id: 'uv', file: 'pyproject.toml', code: uvIndexes(ctx) },
+          ]
+    case 'cargo':
+      return [
+        { id: 'cargoCredentials', code: CARGO_AUTH, shell: true },
+        {
+          id: 'cargoRegistry',
+          file: '.cargo/config.toml',
+          code: `[registries.dockyard]
+index = "sparse+${url}/cargo/index/"
+credential-provider = "cargo:token"`,
+        },
+        {
+          id: 'run',
+          code: direction === 'publish' ? 'cargo publish --registry dockyard' : 'cargo add my-library --registry dockyard',
+          shell: true,
+        },
+      ]
     case 'actions':
       return direction === 'publish'
         ? [
@@ -198,7 +279,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: KGMA74/dockyard/.github/actions/publish@main
         with:
-          format: gradle   # or maven, npm
+          format: gradle   # or maven, npm, pypi, cargo
           username: \${{ secrets.DOCKYARD_USER }}
           token: \${{ secrets.DOCKYARD_TOKEN }}`,
             },
@@ -217,10 +298,19 @@ jobs:
   }
 }
 
-export type InstallTool = 'gradle' | 'maven' | 'npm' | 'pnpm' | 'yarn'
+export type InstallTool = 'gradle' | 'maven' | 'npm' | 'pnpm' | 'yarn' | 'pip' | 'uv' | 'cargo'
 
 export function installTools(format: LibraryFormat): InstallTool[] {
-  return format === 'maven' ? ['gradle', 'maven'] : ['npm', 'pnpm', 'yarn']
+  switch (format) {
+    case 'maven':
+      return ['gradle', 'maven']
+    case 'npm':
+      return ['npm', 'pnpm', 'yarn']
+    case 'pypi':
+      return ['pip', 'uv']
+    case 'cargo':
+      return ['cargo']
+  }
 }
 
 /** The line that adds one exact version to a project. */
@@ -234,6 +324,9 @@ export function installSnippet(tool: InstallTool, name: string, version: string)
   <version>${version}</version>
 </dependency>`
   }
+  if (tool === 'pip') return `${name}==${version}`
+  if (tool === 'uv') return `uv add ${name}==${version}`
+  if (tool === 'cargo') return `cargo add ${name}@${version} --registry dockyard`
   return `${tool} ${tool === 'npm' ? 'install' : 'add'} ${name}@${version}`
 }
 

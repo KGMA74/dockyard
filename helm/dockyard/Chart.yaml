@@ -1,9 +1,9 @@
 apiVersion: v2
 name: dockyard
-description: Self-hosted artifact registry for Docker images, Maven libraries and npm packages, with a web console, access control and image vulnerability scanning
+description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI and Cargo libraries, with a web console, access control and image vulnerability scanning
 type: application
-version: 0.11.0
-appVersion: "0.11.0"
+version: 0.11.1
+appVersion: "0.11.1"
 keywords:
   - docker
   - registry
@@ -11,6 +11,8 @@ keywords:
   - artifact-registry
   - maven
   - npm
+  - pypi
+  - cargo
 home: https://github.com/kgma74/dockyard
 icon: https://raw.githubusercontent.com/KGMA74/dockyard/main/assets/brand/dockyard-app-icon.svg
 sources:
@@ -37,26 +39,10 @@ annotations:
   # tag being released (a hand-written changelog). Otherwise the workflow
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
-    - kind: changed
-      description: The container runs as user 65532 instead of root, without capabilities and on a read-only root filesystem; an init container (volumePermissions.enabled) hands an existing volume over
     - kind: added
-      description: Maven and npm libraries next to the images (libraries.enabled), with a cache of Maven Central and npmjs and scans of their dependencies
+      description: Python packages (twine, uv, pip) and Rust crates (Cargo) next to the Maven and npm libraries
     - kind: added
-      description: Robot accounts without a secret, opened by GitHub Actions or OpenID Connect tokens
-    - kind: added
-      description: Immutable tags
-    - kind: added
-      description: Nightly backup of the database to S3 (backup.enabled)
-    - kind: added
-      description: Complete OCI distribution API - resumable pulls and pushes, pagination, cross-repository mounts, referrers
-    - kind: security
-      description: Images and charts are signed with cosign; images carry an SBOM and their provenance
-    - kind: changed
-      description: Trivy 0.77.0, pinned by digest
-    - kind: fixed
-      description: Deleting a repository or a multi-arch image no longer deletes nested repositories or platforms with their own tag
-    - kind: fixed
-      description: Trivy databases were never refreshed with a relative storage path
+      description: A cache of PyPI (libraries.cache.pypi) that never serves a public package under the name of a private one
   artifacthub.io/images: |
     - name: dockyard
-      image: ghcr.io/kgma74/dockyard:0.11.0
+      image: ghcr.io/kgma74/dockyard:0.11.1

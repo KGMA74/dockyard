@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Checks what the three publications of the CI job left on the server, with a
+# Checks what the publications of the CI job left on the server, with a
 # read-only account and empty caches. Expects DOCKYARD_URL, DOCKYARD_USER and
 # DOCKYARD_TOKEN (reader), and PUSH_USER / PUSH_TOKEN (pusher).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# HOME changes below, and with it where rustup looks for its toolchain.
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+cargo="$(command -v cargo)"
 
 echo "== Gradle installs both Java libraries from an empty cache"
 mkdir -p "$work/app/src/main/java"
@@ -62,6 +65,23 @@ printf 'registry=%s/cache/npm/\n%s/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}\n' "$DO
   [ "$(node -p 'require("is-odd")(3)')" = true ] &&
   ! grep -q registry.npmjs.org package-lock.json)
 
+echo "== pip installs a private package, and its public dependency through the cache"
+export HOME="$work/home" && mkdir "$HOME"
+printf 'machine localhost\nlogin %s\npassword %s\n' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" > "$HOME/.netrc"
+chmod 600 "$HOME/.netrc"
+python3 -m venv "$work/venv"
+"$work/venv/bin/pip" --isolated install -q --no-cache-dir \
+  --index-url "$DOCKYARD_URL/pypi/simple/" --extra-index-url "$DOCKYARD_URL/cache/pypi/simple/" kgmadev-e2e
+[ "$("$work/venv/bin/python" -c 'import kgmadev_e2e, six; print(kgmadev_e2e.hello())')" = "from python" ]
+
+echo "== Cargo installs from an empty cache"
+mkdir -p "$work/rust/src" && cp -r "$here/cargo/.cargo" "$work/rust/"
+printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nkgmadev-e2e = { version = "1.0.0", registry = "dockyard" }\n' > "$work/rust/Cargo.toml"
+echo 'fn main() { println!("{}", kgmadev_e2e::hello()) }' > "$work/rust/src/main.rs"
+CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"
+export CARGO_REGISTRIES_DOCKYARD_TOKEN
+[ "$(cd "$work/rust" && CARGO_HOME="$work/cargo-home" "$cargo" run -q)" = "from rust" ]
+
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 jar="$DOCKYARD_URL/maven/bf/kgmadev/e2e-gradle/1.0.0/e2e-gradle-1.0.0.jar"
 expect() {
@@ -75,5 +95,7 @@ expect 401 "reading without an account" "$jar"
 expect 403 "publishing with a read-only account" -u "$DOCKYARD_USER:$DOCKYARD_TOKEN" -T "$here/npm/index.js" "$jar"
 expect 409 "changing a published file" -u "$PUSH_USER:$PUSH_TOKEN" -T "$here/npm/index.js" "$jar"
 expect 403 "asking the public cache for a private library" -u "$DOCKYARD_USER:$DOCKYARD_TOKEN" "$DOCKYARD_URL/cache/npm/@kgmadev/e2e"
+expect 403 "asking the public cache for a private Python package" -u "$DOCKYARD_USER:$DOCKYARD_TOKEN" "$DOCKYARD_URL/cache/pypi/simple/kgmadev-e2e/"
+expect 404 "an unknown Python package" -u "$PUSH_USER:$PUSH_TOKEN" "$DOCKYARD_URL/pypi/simple/requests/"
 expect 401 "reading the public cache without an account" "$DOCKYARD_URL/cache/npm/is-odd"
 expect 403 "docker push into pkg/" -u "$PUSH_USER:$PUSH_TOKEN" -X POST "$DOCKYARD_URL/v2/pkg/x/blobs/uploads/"

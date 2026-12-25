@@ -1,6 +1,6 @@
 # API reference
 
-Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
+Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm, PyPI, Cargo), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
 
 The machine-readable contract is [`api/openapi.yaml`](./api/openapi.yaml) (OpenAPI 3): request and response schemas for every admin endpoint. The console's TypeScript types are generated from it, and CI fails when they drift apart.
 
@@ -79,7 +79,7 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 
 ### Libraries
 
-Publishing and installing go through `/maven` and `/npm` with the build tools themselves: see [LIBRARIES.md](./LIBRARIES.md). `<repo>` is a library's repository, such as `pkg/maven/com/example/auth`.
+Publishing and installing go through `/maven`, `/npm`, `/pypi` and `/cargo` with the build tools themselves: see [LIBRARIES.md](./LIBRARIES.md). `<repo>` is a library's repository, such as `pkg/maven/com/example/auth`.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -186,7 +186,7 @@ dockyard-cli import team/app -i app.oci.tar
 dockyard-cli users create ci --role pusher -p … --repos "team/*"
 dockyard-cli users list / users delete <username>
 dockyard-cli sessions list / sessions revoke <id>
-dockyard-cli libraries list              # Maven and npm libraries
+dockyard-cli libraries list              # libraries of every format
 dockyard-cli libraries reindex           # rebuild their index from storage
 ```
 

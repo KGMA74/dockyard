@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { deletePackageVersion, type LibraryVersion } from '@/api'
 import { formatBytes } from '@/lib/format'
-import { installSnippet, installTools, libraryName, type InstallTool, type LibraryFormat } from '@/lib/libraries'
+import { installSnippet, installTools, isPrerelease, libraryName, type InstallTool, type LibraryFormat } from '@/lib/libraries'
 import { keys, useInvalidate, usePackageVersions, useScans } from '@/lib/queries'
 import { Link, navigate } from '@/lib/router'
 import { useSession } from '@/lib/session'
@@ -52,7 +52,7 @@ function InstallPanel({ format, name, version }: { format: LibraryFormat; name: 
         />
       }
     >
-      <CodeBlock shell={format === 'npm'} className="bg-card">
+      <CodeBlock shell={tool !== 'gradle' && tool !== 'maven' && tool !== 'pip'} className="bg-card">
         {installSnippet(tool, name, version)}
       </CodeBlock>
     </Section>
@@ -101,7 +101,7 @@ function VersionRow({
             {version.version}
           </button>
           {version.tags.map(tag => (
-            <StatusBadge key={tag} tone={tag === 'latest' ? 'info' : 'neutral'}>
+            <StatusBadge key={tag} tone={tag === 'latest' ? 'info' : tag === 'yanked' ? 'warning' : 'neutral'}>
               {tag}
             </StatusBadge>
           ))}
@@ -152,7 +152,7 @@ export default function LibraryPage({ repo }: { repo: string }) {
   // What an install without a version gets: npm's "latest", else the highest
   // stable version (the list is sorted, newest first).
   const latest =
-    list.find(item => item.tags.includes('latest')) ?? list.find(item => !item.version.includes('-')) ?? list[0]
+    list.find(item => item.tags.includes('latest')) ?? list.find(item => !isPrerelease(versions.data?.format ?? 'maven', item.version)) ?? list[0]
   const current = list.find(item => item.version === picked) ?? latest
 
   if (versions.isError && isUnavailable(versions.error)) {
