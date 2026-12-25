@@ -6,9 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
+	"dockyard/internal/auth"
 	"dockyard/internal/reference"
 )
 
@@ -44,6 +48,8 @@ type CargoEntry struct {
 	Links       *string             `json:"links"`
 	V           int                 `json:"v,omitempty"`
 	RustVersion *string             `json:"rust_version,omitempty"`
+	// Description is for `cargo search`; the index leaves it out.
+	Description string `json:"description,omitempty"`
 }
 
 // cargoManifest is the JSON `cargo publish` sends before the archive. It
@@ -65,10 +71,14 @@ type cargoManifest struct {
 	Features    map[string][]string `json:"features"`
 	Links       *string             `json:"links"`
 	RustVersion *string             `json:"rust_version"`
+	Description *string             `json:"description"`
 }
 
 func (m cargoManifest) entry() CargoEntry {
 	e := CargoEntry{Name: m.Name, Vers: m.Vers, Deps: []CargoDep{}, Features: map[string][]string{}, Links: m.Links, RustVersion: m.RustVersion}
+	if m.Description != nil {
+		e.Description = *m.Description
+	}
 	for _, d := range m.Deps {
 		dep := CargoDep{Name: d.Name, Req: d.VersionReq, Features: d.Features, Optional: d.Optional,
 			DefaultFeatures: d.DefaultFeatures, Target: d.Target, Kind: d.Kind, Registry: d.Registry}
@@ -184,6 +194,7 @@ func (h *Handler) cargoIndex(w http.ResponseWriter, p reference.PackagePath) err
 		if err := json.Unmarshal([]byte(f.Metadata), &entries[i]); err != nil {
 			return fmt.Errorf("%s:%s: index entry: %w", f.Repo, f.Version, err)
 		}
+		entries[i].Description = ""
 		entries[i].Cksum = strings.TrimPrefix(f.Digest, "sha256:")
 		_, entries[i].Yanked = tags[cargoYankTag+f.Version]
 	}
@@ -193,6 +204,82 @@ func (h *Handler) cargoIndex(w http.ResponseWriter, p reference.PackagePath) err
 		_ = out.Encode(e)
 	}
 	return nil
+}
+
+// cargoSearch answers `cargo search` with the crates the caller may read.
+func (h *Handler) cargoSearch(w http.ResponseWriter, r *http.Request) error {
+	type crate struct {
+		Name        string `json:"name"`
+		MaxVersion  string `json:"max_version"`
+		Description string `json:"description"`
+	}
+	limit, err := strconv.Atoi(r.URL.Query().Get("per_page"))
+	if err != nil || limit < 1 || limit > 100 {
+		limit = 10
+	}
+	query := strings.ToLower(r.URL.Query().Get("q"))
+	principal, _ := auth.PrincipalFromRequest(r)
+	rows, err := h.svc.db.ListPackageVersions()
+	if err != nil {
+		return err
+	}
+	names := map[string]string{} // → repository
+	for _, row := range rows {
+		if row.Format == string(reference.FormatCargo) && strings.Contains(row.Name, query) &&
+			auth.Authorize(principal, auth.ActionPull, row.Repo) {
+			names[row.Name] = row.Repo
+		}
+	}
+	found := []crate{}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if len(found) == limit {
+			break
+		}
+		files, err := h.svc.db.PackageFiles(names[name])
+		if err != nil {
+			return err
+		}
+		versions, about := []string{}, map[string]string{}
+		for _, f := range files {
+			var e CargoEntry
+			if err := json.Unmarshal([]byte(f.Metadata), &e); err != nil {
+				return fmt.Errorf("%s:%s: index entry: %w", f.Repo, f.Version, err)
+			}
+			versions, about[f.Version] = append(versions, f.Version), e.Description
+		}
+		latest, err := h.svc.latest(string(reference.FormatCargo), names[name], versions)
+		if err != nil {
+			return err
+		}
+		found = append(found, crate{name, latest, about[latest]})
+	}
+	writeJSON(w, map[string]any{"crates": found, "meta": map[string]int{"total": len(names)}})
+	return nil
+}
+
+// latest is what an install without a version gets: npm's dist-tag, else the
+// highest version, leaving out the crates withdrawn unless all are.
+func (s *Service) latest(format, repo string, versions []string) (string, error) {
+	switch format {
+	case string(reference.FormatNpm):
+		tags, err := s.db.PackageTags(repo)
+		if err != nil || tags["latest"] != "" {
+			return tags["latest"], err
+		}
+	case string(reference.FormatCargo):
+		tags, err := s.db.PackageTags(repo)
+		if err != nil {
+			return "", err
+		}
+		live := slices.DeleteFunc(slices.Clone(versions), func(v string) bool {
+			_, yanked := tags[cargoYankTag+v]
+			return yanked
+		})
+		if len(live) > 0 {
+			versions = live
+		}
+	}
+	return highestVersion(format, versions), nil
 }
 
 // cargoYank hides a version from new projects, or shows it again. Projects

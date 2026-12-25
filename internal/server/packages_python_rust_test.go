@@ -221,6 +221,19 @@ func TestCargoLibrary(t *testing.T) {
 		if _, body := apiCall(t, l.url, "GET", "/api/admin/packages/versions?name=pkg/cargo/my-lib", l.jwt, nil); !strings.Contains(string(body), `"tags":["yanked"]`) {
 			t.Errorf("versions = %s", body)
 		}
+		// A withdrawn version is not the one to install.
+		l.want(200, "DELETE", "/cargo/api/v1/crates/my-lib/1.1.0/yank", l.root, nil)
+		l.want(200, "PUT", "/cargo/api/v1/crates/my-lib/1.0.0/unyank", l.root, nil)
+		if got := l.want(200, "GET", "/cargo/api/v1/crates?q=LIB&per_page=5", l.root, nil); got != `{"crates":[{"name":"my-lib","max_version":"1.0.0","description":"x"}],"meta":{"total":1}}`+"\n" {
+			t.Errorf("search = %s", got)
+		}
+		if _, body := apiCall(t, l.url, "GET", "/api/admin/packages", l.jwt, nil); !strings.Contains(string(body), `"latest":"1.0.0"`) {
+			t.Errorf("packages = %s", body)
+		}
+		if strings.Contains(l.want(200, "GET", index, l.root, nil), "description") {
+			t.Error("the index carries descriptions")
+		}
+		l.want(200, "PUT", "/cargo/api/v1/crates/my-lib/1.1.0/unyank", l.root, nil)
 		l.want(200, "GET", "/cargo/api/v1/crates/my-lib/1.0.0/download", l.root, nil) // still there for lockfiles
 		l.want(200, "PUT", "/cargo/api/v1/crates/my-lib/1.0.0/unyank", l.root, nil)
 		check(false)
@@ -243,6 +256,9 @@ func TestCargoAccessRights(t *testing.T) {
 	l.want(200, "PUT", publish, team, crateBody("team-lib", "1.0.0", []byte("x")))
 	l.want(403, "PUT", publish, team, crateBody("secret", "1.0.1", []byte("x")))
 	l.want(403, "PUT", publish, reader, crateBody("team-lib", "1.0.1", []byte("x")))
+	if got := l.want(200, "GET", "/cargo/api/v1/crates?q=", team, nil); strings.Contains(got, "secret") || !strings.Contains(got, "team-lib") {
+		t.Errorf("search = %s", got)
+	}
 	l.want(403, "GET", "/cargo/index/se/cr/secret", team, nil)
 	l.want(403, "DELETE", "/cargo/api/v1/crates/secret/1.0.0/yank", team, nil)
 	l.want(403, "DELETE", "/cargo/api/v1/crates/team-lib/1.0.0/yank", reader, nil)

@@ -1115,6 +1115,8 @@
     "scanBody_npm": "Scanning checks the lowest version each declared dependency accepts.",
     "scanBody_pypi": "Scanning checks the lowest version each requirement accepts, extras aside.",
     "scanBody_cargo": "Scanning checks the lowest version each declared dependency accepts, test-only ones aside.",
+    "yanked": "Yanked",
+    "yankedBody": "Withdrawn with cargo yank: new projects no longer get it, those that already use it still do.",
     "partialScan": "Partial",
     "partialScanBody": "Maven Central did not answer or limited the requests: only the direct dependencies were checked."
   },

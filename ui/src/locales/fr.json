@@ -1115,6 +1115,8 @@
     "scanBody_npm": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte.",
     "scanBody_pypi": "Le scan vérifie la version la plus basse que chaque dépendance accepte, hors extras.",
     "scanBody_cargo": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte, hors dépendances de test.",
+    "yanked": "Retirée",
+    "yankedBody": "Retirée avec cargo yank : les nouveaux projets ne l'ont plus, ceux qui l'utilisent déjà la gardent.",
     "partialScan": "Partiel",
     "partialScanBody": "Maven Central n'a pas répondu ou a limité les requêtes : seules les dépendances directes ont été vérifiées."
   },

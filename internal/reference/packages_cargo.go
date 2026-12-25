@@ -60,6 +60,10 @@ func parseCargo(method, rest string) (PackagePath, error) {
 		p.Route = CargoIndex
 		return p, nil
 	}
+	if rest == "api/v1/crates" {
+		p.Route = CargoSearch
+		return p, nil
+	}
 	crate, ok := strings.CutPrefix(rest, "api/v1/crates/")
 	if !ok {
 		return p, ErrPackagePath

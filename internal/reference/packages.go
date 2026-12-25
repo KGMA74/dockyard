@@ -64,6 +64,7 @@ const (
 	CargoPublish                    // PUT api/v1/crates/new: the crate is named in the body
 	CargoDownload                   // api/v1/crates/<crate>/<version>/download
 	CargoYank                       // DELETE api/v1/crates/<crate>/<version>/yank
+	CargoSearch                     // GET api/v1/crates?q=
 	CargoUnyank                     // PUT api/v1/crates/<crate>/<version>/unyank
 )
 

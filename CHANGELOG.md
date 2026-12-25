@@ -4,12 +4,12 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
-Planned as 0.11.1.
+## 0.11.1 - 2026-12-25
 
 ### Added
 
 - Python packages: publish with `twine` or `uv`, install with `pip` or `uv`. See [LIBRARIES.md](./LIBRARIES.md#python).
-- Rust crates: publish, install and yank with Cargo. See [LIBRARIES.md](./LIBRARIES.md#cargo).
+- Rust crates: publish, install, search and yank with Cargo. See [LIBRARIES.md](./LIBRARIES.md#cargo).
 - A cache of PyPI (`PACKAGES_PYPI_UPSTREAM`), which refuses the names published here: `pip` cannot be handed a public package in place of a private one.
 - The GitHub Action publishes both formats, and scans cover their dependencies.
 - `package` events and webhooks carry `repo`, the library's repository: two formats can share a name.

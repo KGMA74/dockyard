@@ -86,6 +86,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = h.serveFile(w, r, path)
 	case path.Route == reference.CargoPublish:
 		err = h.cargoPublish(w, r, path)
+	case path.Route == reference.CargoSearch && read:
+		err = h.cargoSearch(w, r)
 	case path.Route == reference.CargoYank && r.Method == http.MethodDelete:
 		err = h.cargoYank(w, path, true)
 	case path.Route == reference.CargoUnyank && put:

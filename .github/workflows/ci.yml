@@ -96,8 +96,9 @@ jobs:
 
       - name: Fuzz smoke test (manifest parsing)
         run: |
-          go test ./internal/admin/... -fuzz FuzzParseManifestDetails -fuzztime 20s
-          go test ./internal/admin/... -fuzz FuzzDiffManifests -fuzztime 20s
+          # Counted, not timed: Go sometimes fails a timed run that found nothing.
+          go test ./internal/admin/... -fuzz FuzzParseManifestDetails -fuzztime 200000x
+          go test ./internal/admin/... -fuzz FuzzDiffManifests -fuzztime 200000x
 
   multiarch:
     runs-on: ubuntu-latest

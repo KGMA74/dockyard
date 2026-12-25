@@ -238,6 +238,7 @@ export CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $(printf '%s:%s' "$DOCKYARD_USER" 
 
 cargo publish --registry dockyard                # publier
 cargo add my-lib --registry dockyard             # installer
+cargo search --registry dockyard my               # chercher parmi ceux que vous pouvez lire
 cargo yank --registry dockyard my-lib@1.0.0      # retirer : les nouveaux projets ne l'ont plus
 ```
 
