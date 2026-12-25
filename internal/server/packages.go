@@ -16,7 +16,7 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// enablePackages turns on /maven and /npm, or explains why it cannot.
+// enablePackages turns on /maven, /npm, /pypi and /cargo, or explains why it cannot.
 func (s *Server) enablePackages(cfg *config.Config) error {
 	if s.mode != modeEmbedded {
 		return errors.New("libraries need REGISTRY_MODE=embedded: in proxy and mirror modes the storage follows another registry")
@@ -40,27 +40,29 @@ func (s *Server) enablePackages(cfg *config.Config) error {
 	s.packages = svc
 	s.packagesPublicURL = cfg.PackagesPublicURL
 	s.packagesMaxBytes = int64(cfg.PackagesMaxUploadMB) << 20
-	for _, address := range []string{cfg.PackagesMavenUpstream, cfg.PackagesNpmUpstream} {
+	for _, address := range []string{cfg.PackagesMavenUpstream, cfg.PackagesNpmUpstream, cfg.PackagesPypiUpstream} {
 		if address == "" {
 			continue
 		}
 		if err := upstream.CheckURL(address); err != nil {
-			return fmt.Errorf("PACKAGES_MAVEN_UPSTREAM / PACKAGES_NPM_UPSTREAM: %w", err)
+			return fmt.Errorf("PACKAGES_MAVEN_UPSTREAM / PACKAGES_NPM_UPSTREAM / PACKAGES_PYPI_UPSTREAM: %w", err)
 		}
 	}
-	if cfg.PackagesMavenUpstream != "" || cfg.PackagesNpmUpstream != "" {
+	if cfg.PackagesMavenUpstream != "" || cfg.PackagesNpmUpstream != "" || cfg.PackagesPypiUpstream != "" {
 		if cfg.PackagesCacheMaxMB <= 0 {
 			return errors.New("PACKAGES_CACHE_MAX_MB must be positive")
 		}
 		s.libraryCache, err = upstream.New(upstream.Config{
-			Maven: cfg.PackagesMavenUpstream, Npm: cfg.PackagesNpmUpstream, PublicURL: cfg.PackagesPublicURL,
+			Maven: cfg.PackagesMavenUpstream, Npm: cfg.PackagesNpmUpstream, Pypi: cfg.PackagesPypiUpstream, PublicURL: cfg.PackagesPublicURL,
 			Dir: filepath.Join(cfg.StoragePath, "library-cache"), MaxBytes: int64(cfg.PackagesCacheMaxMB) << 20,
 			IsPrivate: s.store.HasPackage,
 		})
 		if err != nil {
 			return err
 		}
-		s.cachedFormats = packages.Cached{Maven: cfg.PackagesMavenUpstream != "", Npm: cfg.PackagesNpmUpstream != ""}
+		s.cachedFormats = packages.Cached{
+			Maven: cfg.PackagesMavenUpstream != "", Npm: cfg.PackagesNpmUpstream != "", Pypi: cfg.PackagesPypiUpstream != "",
+		}
 	}
 	go s.warnReservedImages()
 	return nil

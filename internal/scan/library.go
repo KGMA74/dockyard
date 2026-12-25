@@ -26,9 +26,10 @@ import (
 //   - npm: a published package.json holds ranges ("^4.17.0"), and what gets
 //     installed depends on the day. The lowest version each range accepts is
 //     checked: if it is vulnerable, the package lets its users keep it.
+//   - PyPI and Cargo: the same, from the requirements sent when publishing.
 
 // LibraryManifest returns a library version's dependency document: the POM
-// for Maven, package.json for npm.
+// for Maven, package.json for npm, else what packages.DependencyDocument says.
 type LibraryManifest func(repo, version string) ([]byte, error)
 
 // libraryScanDelay leaves time for all the files of a version to arrive:
@@ -49,9 +50,19 @@ func (d *Dispatcher) scanLibrary(ctx context.Context, repo, version string) (rep
 		return nil, "", fmt.Errorf("scan: read the library's dependencies: %w", err)
 	}
 	file, offline := "pom.xml", d.cfg.Offline
-	if format, _, _ := reference.PackageFromRepo(repo); format == reference.FormatNpm {
-		file, offline = "package-lock.json", true // nothing to look up
-		if doc, err = npmLock(doc); err != nil {
+	format, _, _ := reference.PackageFromRepo(repo)
+	var lock func([]byte) ([]byte, error)
+	switch format {
+	case reference.FormatNpm:
+		file, lock = "package-lock.json", npmLock
+	case reference.FormatPypi:
+		file, lock = "requirements.txt", pypiLock
+	case reference.FormatCargo:
+		file, lock = "Cargo.lock", cargoLock
+	}
+	if lock != nil {
+		offline = true // nothing to look up
+		if doc, err = lock(doc); err != nil {
 			return nil, "", err
 		}
 	}
@@ -162,10 +173,6 @@ func npmLock(packageJSON []byte) ([]byte, error) {
 
 // whenComplete delays the scan of a library until its files have arrived.
 func whenComplete(e events.Event, then func(events.Event)) {
-	repo, ok := reference.PackageRepo(e.Name)
-	if !ok {
-		return
-	}
-	e.Name = repo
+	e.Name = e.Repo
 	time.AfterFunc(libraryScanDelay, func() { then(e) })
 }

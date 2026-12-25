@@ -142,12 +142,13 @@ type Config struct {
 	RequireSignedPush   bool
 	CosignPublicKeysDir string
 
-	// Libraries: Maven and npm repositories on /maven and /npm, stored next
+	// Libraries: Maven, npm, PyPI and Cargo repositories, stored next
 	// to the images (embedded mode only).
 	PackagesEnabled bool
-	// Public registries cached at /cache/maven and /cache/npm; "" = off.
+	// Public registries cached at /cache/maven, /cache/npm and /cache/pypi; "" = off.
 	PackagesMavenUpstream string
 	PackagesNpmUpstream   string
+	PackagesPypiUpstream  string
 	PackagesCacheMaxMB    int
 
 	// Nightly copy of the database to S3. Each BACKUP_S3_* setting falls back
@@ -256,6 +257,7 @@ func Load() *Config {
 
 		PackagesMavenUpstream: strings.TrimRight(getEnv("PACKAGES_MAVEN_UPSTREAM", ""), "/"),
 		PackagesNpmUpstream:   strings.TrimRight(getEnv("PACKAGES_NPM_UPSTREAM", ""), "/"),
+		PackagesPypiUpstream:  strings.TrimRight(getEnv("PACKAGES_PYPI_UPSTREAM", ""), "/"),
 		PackagesCacheMaxMB:    getEnvInt("PACKAGES_CACHE_MAX_MB", 5120),
 
 		PackagesEnabled:     getEnv("PACKAGES_ENABLED", "false") == "true",

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Libraries (Maven, npm) are stored as OCI manifests in repositories under
+// Libraries (Maven, npm, PyPI, Cargo) are stored as OCI manifests in repositories under
 // "pkg/", one repository per library and one tag per version. That namespace
 // is reserved: images cannot be pushed there, and the image views, retention
 // and /v2 leave it alone.
@@ -18,6 +18,8 @@ type PackageFormat string
 const (
 	FormatMaven PackageFormat = "maven"
 	FormatNpm   PackageFormat = "npm"
+	FormatPypi  PackageFormat = "pypi"
+	FormatCargo PackageFormat = "cargo"
 )
 
 // ReservedNamespace is the first path component of every library repository.
@@ -32,28 +34,15 @@ func IsReserved(name string) bool {
 // than IsReserved: it also holds when the feature is off, without hiding an
 // image somebody named pkg/something before the namespace was reserved.
 func IsPackageRepo(name string) bool {
-	for _, format := range []string{"maven", "npm", "cargo"} {
-		if strings.HasPrefix(name, ReservedNamespace+"/"+format+"/") {
+	for _, format := range []PackageFormat{FormatMaven, FormatNpm, FormatPypi, FormatCargo} {
+		if strings.HasPrefix(name, ReservedNamespace+"/"+string(format)+"/") {
 			return true
 		}
 	}
 	return false
 }
 
-// PackageRepo is the repository of a library named as people name it:
-// "bf.kgmadev:auth", "@kgmadev/auth" or "auth". PackageFromRepo is its inverse.
-func PackageRepo(name string) (string, bool) {
-	repo := "pkg/npm/plain/" + name
-	if group, artifact, maven := strings.Cut(name, ":"); maven {
-		repo = "pkg/maven/" + strings.ReplaceAll(group, ".", "/") + "/" + artifact
-	} else if scoped, ok := strings.CutPrefix(name, "@"); ok {
-		repo = "pkg/npm/scoped/" + scoped
-	}
-	_, back, ok := PackageFromRepo(repo)
-	return repo, ok && back == name
-}
-
-// PackageRoute identifies what a /maven or /npm request addresses.
+// PackageRoute identifies what a library request addresses.
 type PackageRoute int
 
 const (
@@ -67,6 +56,15 @@ const (
 	NpmDistTags                     // -/package/<package>/dist-tags[/<tag>]
 	NpmPing                         // -/ping
 	NpmWhoami                       // -/whoami
+	PypiUpload                      // POST /pypi/: the package is named in the form
+	PypiProject                     // simple/<project>/
+	PypiFile                        // files/<project>/<version>/<file>
+	CargoConfig                     // index/config.json
+	CargoIndex                      // index/<prefix>/<crate>
+	CargoPublish                    // PUT api/v1/crates/new: the crate is named in the body
+	CargoDownload                   // api/v1/crates/<crate>/<version>/download
+	CargoYank                       // DELETE api/v1/crates/<crate>/<version>/yank
+	CargoUnyank                     // PUT api/v1/crates/<crate>/<version>/unyank
 )
 
 // PackagePath is a parsed library request.
@@ -75,12 +73,13 @@ type PackagePath struct {
 	Format PackageFormat
 	// Repo is the internal repository (pkg/…) the request reads or writes,
 	// and what access rights are checked against. Empty when the request
-	// touches no library (ping, whoami, ignored metadata).
+	// touches no library (ping, whoami, ignored metadata) or names it in
+	// its body (PypiUpload, CargoPublish): the handler then checks the rights.
 	Repo string
 	// Name is what people call the library: "bf.kgmadev:thil-starter",
 	// "@kgmadev/auth".
 	Name     string
-	Version  string // Maven only; npm carries it in the document
+	Version  string // empty for npm, which carries it in the document
 	Filename string
 	Checksum string // "sha1", "md5", "sha256", "sha512" or ""
 	DistTag  string
@@ -102,7 +101,8 @@ var reFilename = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$`)
 
 // IsPackagePath reports whether path belongs to the library endpoints.
 func IsPackagePath(path string) bool {
-	return strings.HasPrefix(path, "/maven/") || strings.HasPrefix(path, "/npm/")
+	return strings.HasPrefix(path, "/maven/") || strings.HasPrefix(path, "/npm/") ||
+		strings.HasPrefix(path, "/pypi/") || strings.HasPrefix(path, "/cargo/")
 }
 
 // ParsePackagePath is the single place a library path is turned into a
@@ -119,6 +119,12 @@ func ParsePackagePath(method, path string) (PackagePath, error) {
 	}
 	if rest, ok := strings.CutPrefix(path, "/npm/"); ok {
 		return parseNpm(rest)
+	}
+	if rest, ok := strings.CutPrefix(path, "/pypi/"); ok {
+		return parsePypi(method, rest)
+	}
+	if rest, ok := strings.CutPrefix(path, "/cargo/"); ok {
+		return parseCargo(method, rest)
 	}
 	return PackagePath{}, ErrPackagePath
 }
@@ -261,17 +267,21 @@ func NpmRepo(name string) (string, error) {
 // PackageFromRepo is the inverse mapping, for rebuilding the index.
 func PackageFromRepo(repo string) (format PackageFormat, name string, ok bool) {
 	parts := strings.Split(repo, "/")
-	if len(parts) < 4 || parts[0] != ReservedNamespace {
+	if len(parts) < 3 || parts[0] != ReservedNamespace {
 		return "", "", false
 	}
 	last := parts[len(parts)-1]
 	switch {
-	case parts[1] == "maven":
+	case parts[1] == "maven" && len(parts) > 3:
 		return FormatMaven, strings.Join(parts[2:len(parts)-1], ".") + ":" + last, true
 	case parts[1] == "npm" && parts[2] == "plain" && len(parts) == 4:
 		return FormatNpm, last, true
 	case parts[1] == "npm" && parts[2] == "scoped" && len(parts) == 5:
 		return FormatNpm, "@" + parts[3] + "/" + last, true
+	case parts[1] == "pypi" && len(parts) == 3:
+		return FormatPypi, last, true
+	case parts[1] == "cargo" && len(parts) == 3:
+		return FormatCargo, last, true
 	}
 	return "", "", false
 }

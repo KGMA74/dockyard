@@ -1,4 +1,4 @@
-// Package packages stores and serves libraries (Maven, npm) next to the
+// Package packages stores and serves libraries (Maven, npm, PyPI, Cargo) next to the
 // Docker images: one OCI manifest per version, in a repository under pkg/.
 // See manifest.go for the storage format and LIBRARIES.md for its use.
 package packages
@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,7 +74,10 @@ type File struct {
 	Filename  string
 	MediaType string
 	Actor     string
-	Metadata  []byte // npm: the version's package.json
+	Metadata  []byte // package.json for npm, else see PypiMetadata and CargoEntry
+	// What the client announced, checked when set.
+	SHA256 string
+	Size   int64
 }
 
 // AddFile stores one file of a version. Sending the same content again
@@ -88,6 +92,9 @@ func (s *Service) AddFile(f File, content io.Reader) (created bool, err error) {
 		_ = tmp.Close()
 		_ = os.Remove(tmp.Name())
 	}()
+	if (f.SHA256 != "" && "sha256:"+f.SHA256 != row.Digest) || (f.Size != 0 && f.Size != row.Size) {
+		return false, badRequest{errors.New("the file does not match its announced size or checksum: send it again")}
+	}
 	row.Format, row.Name, row.Repo, row.Version = string(f.Format), f.Name, f.Repo, f.Version
 	row.Filename, row.MediaType, row.Metadata = f.Filename, f.MediaType, string(f.Metadata)
 	row.CreatedBy, row.CreatedAt = f.Actor, time.Now().UTC().Format(timeFormat)
@@ -108,8 +115,13 @@ func (s *Service) AddFile(f File, content io.Reader) (created bool, err error) {
 			return false, ErrImmutable
 		}
 		// Already there. Refresh the index: a crash between the manifest
-		// and the index is repaired by publishing again.
-		return false, s.db.PutPackageFile(m.indexRow(f.Format, f.Name, f.Repo, *existing, row.Metadata))
+		// and the index is repaired by publishing again. The description
+		// stays the published one, whatever comes with the file this time.
+		metadata, err := s.metadata(m, f.Format)
+		if err != nil {
+			return false, err
+		}
+		return false, s.db.PutPackageFile(m.indexRow(f.Format, f.Name, f.Repo, *existing, metadata))
 	}
 
 	if err := s.reserveQuota(f, row.Size); err != nil {
@@ -118,13 +130,17 @@ func (s *Service) AddFile(f File, content io.Reader) (created bool, err error) {
 	if err := s.backend.PutBlob(row.Digest, tmp, row.Size); err != nil {
 		return false, err
 	}
-	config, configType := emptyConfig, emptyMediaType
-	if len(f.Metadata) > 0 {
-		config, configType = f.Metadata, npmConfigType
-	}
-	m.Config = descriptor{MediaType: configType, Digest: digestOf(config), Size: int64(len(config))}
-	if err := s.backend.PutBlob(m.Config.Digest, reader(config), m.Config.Size); err != nil {
-		return false, err
+	// A version has one description. For Python a wheel's is the reliable
+	// one: a source archive sent later does not replace it.
+	if created || f.Format != reference.FormatPypi || strings.HasSuffix(f.Filename, ".whl") {
+		config, configType := emptyConfig, emptyMediaType
+		if len(f.Metadata) > 0 {
+			config, configType = f.Metadata, metadataType(f.Format)
+		}
+		m.Config = descriptor{MediaType: configType, Digest: digestOf(config), Size: int64(len(config))}
+		if err := s.backend.PutBlob(m.Config.Digest, reader(config), m.Config.Size); err != nil {
+			return false, err
+		}
 	}
 	m.Layers = append(m.Layers, layerOf(row))
 	raw, digest, err := m.encode()
@@ -144,7 +160,7 @@ func (s *Service) AddFile(f File, content io.Reader) (created bool, err error) {
 		return false, err
 	}
 	if created && s.hub != nil {
-		s.hub.Publish(events.Event{Type: "package", Name: f.Name, Tag: f.Version, Actor: f.Actor})
+		s.hub.Publish(events.Event{Type: "package", Name: f.Name, Repo: f.Repo, Tag: f.Version, Actor: f.Actor})
 	}
 	return created, nil
 }
@@ -222,6 +238,10 @@ func (s *Service) Open(repo, version, filename string) (*store.PackageFile, io.R
 
 // SetDistTag points an npm dist-tag at a published version.
 func (s *Service) SetDistTag(repo, tag, version string) error {
+	return s.setTag(reference.FormatNpm, repo, tag, version)
+}
+
+func (s *Service) setTag(format reference.PackageFormat, repo, tag, version string) error {
 	if !reference.ValidDistTag(tag) {
 		return fmt.Errorf("invalid dist-tag %q: it must not look like a version", tag)
 	}
@@ -231,7 +251,7 @@ func (s *Service) SetDistTag(repo, tag, version string) error {
 	if reference.CheckPackageVersion(version) != nil {
 		return ErrNotFound
 	}
-	m, digest, err := s.version(reference.FormatNpm, repo, version)
+	m, digest, err := s.version(format, repo, version)
 	if err != nil {
 		return err
 	}
@@ -333,11 +353,9 @@ func (s *Service) Reindex() (versions int, err error) {
 				tags = append(tags, store.PackageTag{Repo: repo, Tag: ref, Version: version})
 				continue
 			}
-			metadata := ""
-			if m.Config.MediaType == npmConfigType {
-				if metadata, err = s.readBlob(m.Config.Digest); err != nil {
-					return 0, fmt.Errorf("%s:%s: %w", repo, ref, err)
-				}
+			metadata, err := s.metadata(m, format)
+			if err != nil {
+				return 0, fmt.Errorf("%s:%s: %w", repo, ref, err)
 			}
 			versions++
 			for _, l := range m.Layers {
@@ -346,6 +364,14 @@ func (s *Service) Reindex() (versions int, err error) {
 		}
 	}
 	return versions, s.db.ReplacePackages(files, tags)
+}
+
+// metadata returns a version's description, "" for a format without one.
+func (s *Service) metadata(m *manifest, format reference.PackageFormat) (string, error) {
+	if m.Config.MediaType != metadataType(format) {
+		return "", nil
+	}
+	return s.readBlob(m.Config.Digest)
 }
 
 func (s *Service) readBlob(digest string) (string, error) {

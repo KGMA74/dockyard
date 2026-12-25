@@ -24,6 +24,7 @@ type Admin struct {
 type Cached struct {
 	Maven bool `json:"maven"`
 	Npm   bool `json:"npm"`
+	Pypi  bool `json:"pypi"`
 }
 
 func NewAdmin(svc *Service, publicURL string, cached Cached) *Admin {
@@ -93,7 +94,7 @@ func (a *Admin) latest(sum *Summary, versions []string) (string, error) {
 			return tags["latest"], err
 		}
 	}
-	return highestVersion(versions), nil
+	return highestVersion(sum.Format, versions), nil
 }
 
 // Versions — GET /api/admin/packages/versions?name=<repo>, newest first.
@@ -133,7 +134,19 @@ func (a *Admin) Versions(c echo.Context) error {
 			}
 		}
 	}
-	slices.SortFunc(order, func(x, y string) int { return compareVersions(y, x) })
+	if files[0].Format == string(reference.FormatCargo) {
+		tags, err := a.svc.db.PackageTags(repo)
+		if err != nil {
+			return fail(c, err)
+		}
+		for tag, version := range tags {
+			if v := byVersion[version]; v != nil && tag == cargoYankTag+version {
+				v.Tags = append(v.Tags, "yanked")
+			}
+		}
+	}
+	compare := versionOrder(files[0].Format)
+	slices.SortFunc(order, func(x, y string) int { return compare(y, x) })
 	out := make([]*Version, len(order))
 	for i, version := range order {
 		out[i] = byVersion[version]

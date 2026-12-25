@@ -8,7 +8,7 @@ import (
 	"dockyard/internal/reference"
 )
 
-// PackageMiddleware guards /maven and /npm. Unlike /v2 there is no token
+// PackageMiddleware guards the library endpoints. Unlike /v2 there is no token
 // exchange and no anonymous access: build tools send Basic credentials, and
 // a private library must not become public because V2_ANONYMOUS_PULL opened
 // the images (nor because V2_AUTH_ENABLED turned their login off).
@@ -39,6 +39,16 @@ func (m *Manager) PackageMiddleware(next http.Handler) http.Handler {
 			action = ActionPull
 		}
 		if !Authorize(p, action, path.Repo) {
+			// pip and uv ask every index they know for every package. What is
+			// not here must read as absent, or they stop; what is here but
+			// closed must not, or they would take the public package of that
+			// name instead.
+			if path.Route == reference.PypiProject && action == ActionPull {
+				if here, err := m.users.HasPackage(string(path.Format), path.Name); err == nil && !here {
+					WritePackageError(w, http.StatusNotFound, "not found")
+					return
+				}
+			}
 			WritePackageError(w, http.StatusForbidden,
 				fmt.Sprintf("%s is not allowed to %s %s", p.Username, action, path.Repo))
 			return
@@ -73,10 +83,12 @@ func (m *Manager) basicAccount(w http.ResponseWriter, r *http.Request) (Principa
 	return Principal{}, false
 }
 
-// WritePackageError answers with the {"error": …} body npm prints; Maven and
-// Gradle show the status, and the body in their debug output.
+// WritePackageError answers with the "error" npm prints and the "errors" cargo
+// prints; the other tools show the status, and the body in their debug output.
 func WritePackageError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"error": message, "errors": []map[string]string{{"detail": message}},
+	})
 }

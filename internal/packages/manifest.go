@@ -18,7 +18,6 @@ import (
 const (
 	manifestMediaType = "application/vnd.oci.image.manifest.v1+json"
 	emptyMediaType    = "application/vnd.oci.empty.v1+json"
-	npmConfigType     = "application/vnd.dockyard.npm.package.v1+json"
 
 	annTitle     = "org.opencontainers.image.title"
 	annVersion   = "org.opencontainers.image.version"
@@ -49,6 +48,11 @@ type manifest struct {
 
 func artifactType(format reference.PackageFormat) string {
 	return "application/vnd.dockyard.package." + string(format) + ".v1"
+}
+
+// metadataType is the config of a version whose ecosystem describes it.
+func metadataType(format reference.PackageFormat) string {
+	return "application/vnd.dockyard." + string(format) + ".package.v1+json"
 }
 
 // newManifest starts a version. The version annotation is not decoration: it

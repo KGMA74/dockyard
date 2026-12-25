@@ -424,7 +424,7 @@ func jsonDecode(r io.Reader, out any) error {
 }
 
 func librariesCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "List Maven and npm libraries, rebuild their index"}
+	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "List libraries (Maven, npm, PyPI, Cargo), rebuild their index"}
 	cmd.AddCommand(
 		&cobra.Command{
 			Use:   "list",

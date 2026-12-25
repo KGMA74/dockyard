@@ -151,6 +151,10 @@ func PathClass(p string) string {
 		return "/maven/{path}"
 	case strings.HasPrefix(p, "/npm/"):
 		return "/npm/{path}"
+	case strings.HasPrefix(p, "/pypi/"):
+		return "/pypi/{path}"
+	case strings.HasPrefix(p, "/cargo/"):
+		return "/cargo/{path}"
 	case strings.HasPrefix(p, "/api/admin/users/"):
 		return "/api/admin/users/{username}"
 	case strings.HasPrefix(p, "/api/admin/sessions/"):
