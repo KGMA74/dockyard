@@ -1,6 +1,6 @@
 # Dockyard
 
-A self-hosted artifact registry for Docker images, Maven libraries and npm packages, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
+A self-hosted artifact registry for Docker images and Maven, npm, PyPI and Cargo libraries, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
 
 ## TL;DR
 
@@ -87,16 +87,16 @@ This does not delete the PVC created for local storage; remove it manually if yo
 | `oidc.defaultRole`         | Role for users in none of the groups (`reader`, `pusher`, `admin`, or `none` to refuse them) | `reader` |
 | `oidc.usernameClaim` / `oidc.groupsClaim` | Claims read for the username and the groups                        | `preferred_username` / `groups` |
 
-### Libraries (Maven, npm)
+### Libraries (Maven, npm, PyPI, Cargo)
 
-Private Maven and npm repositories on `/maven` and `/npm`, next to the images: see the [guide](https://github.com/KGMA74/dockyard/blob/main/LIBRARIES.md). `registry.mode` must be `embedded`. Image names starting with `pkg/` become reserved.
+Private repositories on `/maven`, `/npm`, `/pypi` and `/cargo`, next to the images: see the [guide](https://github.com/KGMA74/dockyard/blob/main/LIBRARIES.md). `registry.mode` must be `embedded`. Image names starting with `pkg/` become reserved.
 
 | Name                      | Description                                                                     | Value   |
 | ---------------------------- | ------------------------------------------------------------------------------- | --------- |
-| `libraries.enabled`           | Serve `/maven` and `/npm`                                                        | `false`  |
+| `libraries.enabled`           | Serve the libraries                                                              | `false`  |
 | `libraries.publicURL`         | Address build tools use, with no path. Empty = `https://<first ingress host>`    | `""`     |
 | `libraries.maxUploadMB`       | Largest file. An npm publication is held in memory whole                         | `100`    |
-| `libraries.cache.maven`, `.npm` | Public registries to cache at `/cache/maven` and `/cache/npm`                      | `""`     |
+| `libraries.cache.maven`, `.npm`, `.pypi` | Public registries to cache at `/cache/maven`, `/cache/npm` and `/cache/pypi` | `""`     |
 | `libraries.cache.maxMB`       | Size of that cache on the volume                                                  | `5120`   |
 
 ### Signed push (cosign)

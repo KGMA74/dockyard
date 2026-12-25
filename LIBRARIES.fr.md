@@ -1,13 +1,13 @@
-# Librairies : Maven et npm
+# Librairies : Maven, npm, Python et Rust
 
 **[🇬🇧 English version](./LIBRARIES.md)**
 
-Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript et TypeScript à côté de vos images Docker. Vous publiez avec l'outil habituel, et les projets les installent comme n'importe quelle dépendance.
+Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript, TypeScript, Python et Rust à côté de vos images Docker. Vous publiez avec l'outil habituel, et les projets les installent comme n'importe quelle dépendance.
 
 - [Activer](#activer)
 - [Créer les comptes](#créer-les-comptes)
-- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [GitHub Actions](#github-actions)
-- [Mettre en cache Maven Central et npmjs](#mettre-en-cache-maven-central-et-npmjs)
+- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [Python](#python) · [Cargo](#cargo) · [GitHub Actions](#github-actions)
+- [Mettre en cache les registres publics](#mettre-en-cache-les-registres-publics)
 - [Les règles à connaître](#les-règles-à-connaître)
 - [Quand ça ne marche pas](#quand-ça-ne-marche-pas)
 - [Exploitation](#exploitation)
@@ -32,7 +32,7 @@ Dans la console, *Accès → Nouveau compte robot*. Deux suffisent pour commence
 
 | Robot | Rôle | Dépôts |
 |---|---|---|
-| `ci-librairies` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/mon-equipe/*` |
+| `ci-librairies` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/mon-equipe/*`, `pkg/pypi/mon-equipe-*`, `pkg/cargo/mon-equipe-*` |
 | `lecture-librairies` | Reader | `pkg/*` |
 
 Le nom d'utilisateur est `robot+ci-librairies` ; le secret n'est affiché qu'une fois. Sur votre poste, votre nom d'utilisateur avec votre mot de passe ou votre secret CLI marche aussi.
@@ -44,6 +44,8 @@ Les motifs utilisent le nom interne des librairies :
 | Maven `com.example:auth` | `pkg/maven/com/example/auth` |
 | npm `@mon-equipe/auth` | `pkg/npm/scoped/mon-equipe/auth` |
 | npm `auth` | `pkg/npm/plain/auth` |
+| Python `my-lib` | `pkg/pypi/my-lib` |
+| Rust `my-lib` | `pkg/cargo/my-lib` |
 
 Tous les exemples lisent les identifiants dans l'environnement :
 
@@ -164,6 +166,86 @@ npm dist-tag add @mon-equipe/auth@1.1.0 latest
 
 Seul le scope `@mon-equipe` passe par Dockyard ; le reste vient toujours de npmjs. Préférez un nom avec scope : c'est lui qui permet cette séparation. pnpm lit le même `.npmrc`, Yarn 1 aussi ; Yarn 2 et suivants ont leur propre `.yarnrc.yml`.
 
+## Python
+
+**Publier** avec twine :
+
+```bash
+export TWINE_REPOSITORY_URL=https://registry.example.com/pypi/
+export TWINE_USERNAME="$DOCKYARD_USER"
+export TWINE_PASSWORD="$DOCKYARD_TOKEN"
+
+python -m build && twine upload dist/*
+```
+
+ou avec uv :
+
+```bash
+UV_PUBLISH_URL=https://registry.example.com/pypi/ \
+UV_PUBLISH_USERNAME="$DOCKYARD_USER" UV_PUBLISH_PASSWORD="$DOCKYARD_TOKEN" uv publish
+```
+
+**Installer.** Mettez les identifiants dans `~/.netrc`, que pip et uv lisent tous les deux, et gardez ce fichier hors du projet :
+
+```
+machine registry.example.com
+login robot+read-libraries
+password <secret>
+```
+
+Avec **pip**, dans `requirements.txt` :
+
+```
+--index-url https://registry.example.com/pypi/simple/
+--extra-index-url https://registry.example.com/cache/pypi/simple/
+
+my-lib==1.0.0
+```
+
+La deuxième adresse est le [cache de PyPI](#mettre-en-cache-les-registres-publics), et elle compte : entre plusieurs index, pip prend la version la plus haute. Avec `https://pypi.org/simple/` à sa place, quiconque y publie un `my-lib` plus récent entre dans vos builds. Le cache refuse tous les noms publiés ici. Si vous ne l'activez pas, gardez `--index-url` seul, pour des projets qui n'utilisent que des paquets privés.
+
+Avec **uv**, dans `pyproject.toml` :
+
+```toml
+[[tool.uv.index]]
+name = "dockyard"
+url = "https://registry.example.com/pypi/simple/"
+
+[[tool.uv.index]]
+name = "public"
+url = "https://registry.example.com/cache/pypi/simple/"
+default = true
+```
+
+uv s'arrête au premier index qui connaît un paquet. Sans le cache, retirez le deuxième bloc : uv va alors chercher sur PyPI ce qui n'est pas ici.
+
+Python ignore la casse et les séparateurs dans les noms : `My_Lib`, `my.lib` et `my-lib` sont un seul paquet, rangé sous `my-lib`. Les versions doivent être sous leur forme normalisée (`1.0.0rc1`, pas `1.0.0-rc1`), celle que les outils de build produisent d'eux-mêmes.
+
+## Cargo
+
+Commitez `.cargo/config.toml`, il ne contient aucun secret :
+
+```toml
+[registries.dockyard]
+index = "sparse+https://registry.example.com/cargo/index/"
+credential-provider = "cargo:token"
+```
+
+Cargo veut les identifiants réunis et encodés, après le mot `Basic` :
+
+```bash
+export CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"
+
+cargo publish --registry dockyard                # publier
+cargo add my-lib --registry dockyard             # installer
+cargo search --registry dockyard my               # chercher parmi ceux que vous pouvez lire
+cargo yank --registry dockyard my-lib@1.0.0      # retirer : les nouveaux projets ne l'ont plus
+```
+
+crates.io reste le registre par défaut, et seuls les crates marqués `registry = "dockyard"` viennent d'ici. Un crate qui dépend de crates publics n'a besoin de rien de plus. Les noms de crates doivent être en minuscules.
+
+Une version retirée reste téléchargeable par les projets qui l'ont déjà dans leur lockfile. `cargo yank --undo` la remet, et le rôle pusher suffit pour les deux.
+
 ## GitHub Actions
 
 Enregistrez `DOCKYARD_USER` et `DOCKYARD_TOKEN` dans les secrets du dépôt, puis publiez à chaque tag de version :
@@ -183,7 +265,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: KGMA74/dockyard/.github/actions/publish@main   # à épingler sur un commit
         with:
-          format: gradle        # ou maven, npm
+          format: gradle        # ou maven, npm, pypi, cargo
           username: ${{ secrets.DOCKYARD_USER }}
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
@@ -207,19 +289,21 @@ Limitez-le à `refs/tags/v*` si seuls les tags de version doivent publier. Un ag
 
 | Entrée | |
 |---|---|
-| `format` | `gradle`, `maven` ou `npm` |
+| `format` | `gradle`, `maven`, `npm`, `pypi` ou `cargo` |
 | `username`, `token` | Le compte robot, et son secret s'il en a un |
 | `audience` | Sans `token`, l'audience indiquée sur le robot |
+| `url` | L'adresse du registre, pour `pypi` seulement : les autres outils la lisent dans le projet |
 | `path` | Dossier du projet, `.` par défaut |
 | `npm-tag` | dist-tag npm ; par défaut `latest`, ou `next` pour une pré-version |
 
-Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`.
+Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`. Pour Python, elle envoie ce qui est dans `dist/`, ou le construit d'abord. Pour Cargo, le registre doit s'appeler `dockyard` dans `.cargo/config.toml`.
 
-## Mettre en cache Maven Central et npmjs
+## Mettre en cache les registres publics
 
 ```env
 PACKAGES_MAVEN_UPSTREAM=https://repo.maven.apache.org/maven2
 PACKAGES_NPM_UPSTREAM=https://registry.npmjs.org
+PACKAGES_PYPI_UPSTREAM=https://pypi.org
 ```
 
 Dockyard sert alors aussi les librairies publiques, depuis un cache sur son volume. Les builds vont plus vite, et ce qui a déjà été téléchargé reste disponible quand le registre public tombe. Utilisez ces adresses à la place des adresses publiques :
@@ -239,9 +323,11 @@ registry=https://registry.example.com/cache/npm/
 //registry.example.com/cache/npm/:_auth=${DOCKYARD_NPM_AUTH}
 ```
 
+Pour Python, voir [plus haut](#python).
+
 Les librairies publiques et privées gardent volontairement des adresses séparées : quelqu'un qui publie un paquet public sous le nom d'une de vos librairies ne peut pas le faire entrer dans vos builds. Le cache refuse aussi toute librairie, et tout scope npm, publiés ici. N'importe quel compte peut le lire.
 
-Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé.
+Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé. crates.io n'est pas mis en cache : Cargo sépare de lui-même les deux registres.
 
 ## Scanner les dépendances
 
@@ -249,6 +335,7 @@ Avec `SCAN_ENABLED=true`, un administrateur peut scanner une version depuis la p
 
 - **Maven, Gradle** : les dépendances déclarées dans le POM et celles qu'elles entraînent. Trivy lit leurs POM sur Maven Central ; avec `TRIVY_OFFLINE=true`, seules celles qui sont déclarées sont vérifiées. C'est aussi le cas, et le scan est marqué *Partiel*, quand Maven Central limite les requêtes.
 - **npm** : la version la plus basse que chaque plage de `package.json` accepte. `^4.17.0` est signalé si 4.17.0 est vulnérable, car le paquet permet de la garder : relevez la plage.
+- **Python, Cargo** : pareil, à partir des dépendances déclarées. Les extras, et les crates qui ne servent qu'aux tests, sont laissés de côté.
 
 Le code de la librairie elle-même n'est pas analysé, et une librairie vulnérable n'est jamais bloquée. La règle qui bloque les pulls vaut pour les images.
 
@@ -262,6 +349,7 @@ Le code de la librairie elle-même n'est pas analysé, et une librairie vulnéra
       isReproducibleFileOrder = true
   }
   ```
+- **Un wheel ou une archive source reconstruits plus tard** peuvent aussi différer : renvoyez les fichiers du premier build, ou publiez une nouvelle version. Cargo refuse de lui-même d'envoyer deux fois une version.
 - **`-SNAPSHOT` n'est pas pris en charge.** Publiez `1.0.0-rc.1`.
 - **La lecture demande toujours un compte**, même quand les images sont ouvertes au pull anonyme.
 - **`+` est interdit dans une version**, et un nom ne peut pas contenir les segments `tags` ou `manifests`.
@@ -278,7 +366,9 @@ Le code de la librairie elle-même n'est pas analysé, et une librairie vulnéra
 | `413` | Fichier plus gros que `PACKAGES_MAX_UPLOAD_MB`, ou que ce que votre proxy accepte |
 | `507` | Quota atteint |
 | Gradle refuse l'adresse | Le registre est servi en HTTP simple : passez en HTTPS, ou `isAllowInsecureProtocol = true` pour un essai local |
-| npm télécharge depuis la mauvaise adresse | `PACKAGES_PUBLIC_URL` n'est pas l'adresse vue par les clients |
+| pip ignore l'adresse | Le registre est servi en HTTP simple : passez en HTTPS, ou `--trusted-host` pour un essai local |
+| pip ne trouve pas une dépendance publique | Seul l'index privé est configuré : activez le cache et ajoutez son adresse |
+| npm, pip ou Cargo télécharge depuis la mauvaise adresse | `PACKAGES_PUBLIC_URL` n'est pas l'adresse vue par les clients |
 
 ## Exploitation
 

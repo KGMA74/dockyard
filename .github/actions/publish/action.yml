@@ -1,9 +1,9 @@
 name: Publish a library to Dockyard
-description: Runs the project's own publish command (Gradle, Maven or npm) with a Dockyard robot account.
+description: Runs the project's own publish command (Gradle, Maven, npm, Python or Cargo) with a Dockyard robot account.
 
 inputs:
   format:
-    description: gradle, maven or npm
+    description: gradle, maven, npm, pypi or cargo
     required: true
   username:
     description: Robot account, e.g. robot+ci-libraries
@@ -13,6 +13,9 @@ inputs:
     default: ""
   audience:
     description: Without a token, the audience set on the robot (the registry's address)
+    default: ""
+  url:
+    description: "pypi only: the registry's address, e.g. https://registry.example.com. The other tools read it from the project."
     default: ""
   path:
     description: Project directory
@@ -34,6 +37,7 @@ runs:
         DOCKYARD_USER: ${{ inputs.username }}
         DOCKYARD_TOKEN: ${{ inputs.token }}
         AUDIENCE: ${{ inputs.audience }}
+        REGISTRY_URL: ${{ inputs.url }}
       run: |
         set -euo pipefail
         if [ -z "$DOCKYARD_TOKEN" ]; then
@@ -77,8 +81,23 @@ runs:
             fi
             npm publish --tag "$NPM_TAG"
             ;;
+          pypi)
+            if [ -z "$REGISTRY_URL" ]; then
+              echo "::error::pypi needs the input url: the registry's address"
+              exit 1
+            fi
+            # What an earlier step built, else a wheel and a source archive.
+            if [ -z "$(ls dist 2>/dev/null)" ]; then pipx run build; fi
+            TWINE_USERNAME="$DOCKYARD_USER" TWINE_PASSWORD="$DOCKYARD_TOKEN" \
+              pipx run twine upload --non-interactive --repository-url "${REGISTRY_URL%/}/pypi/" dist/*
+            ;;
+          cargo)
+            basic="$(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"
+            echo "::add-mask::$basic"
+            CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $basic" cargo publish --registry dockyard
+            ;;
           *)
-            echo "::error::unknown format: $FORMAT (gradle, maven or npm)"
+            echo "::error::unknown format: $FORMAT (gradle, maven, npm, pypi or cargo)"
             exit 1
             ;;
         esac

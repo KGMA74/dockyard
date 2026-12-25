@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Library as LibraryIcon, RefreshCw, Search, SearchX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '@/lib/format'
+import { FORMATS, type LibraryFormat } from '@/lib/libraries'
 import { usePackages } from '@/lib/queries'
 import { Link, libraryHref, setQueryParam, useLocation } from '@/lib/router'
 import { useSession } from '@/lib/session'
@@ -26,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
-type FormatFilter = 'all' | 'maven' | 'npm'
+type FormatFilter = 'all' | LibraryFormat
 
 const ENABLE = `PACKAGES_ENABLED=true
 PACKAGES_PUBLIC_URL=${window.location.origin}`
@@ -38,7 +39,7 @@ export default function LibrariesPage() {
   const libraries = usePackages()
 
   const search = query.get('q') ?? ''
-  const format = (['maven', 'npm'].includes(query.get('format') ?? '') ? query.get('format') : 'all') as FormatFilter
+  const format = (FORMATS.some(value => value === query.get('format')) ? query.get('format') : 'all') as FormatFilter
   const all = useMemo(() => libraries.data?.packages ?? [], [libraries.data])
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -95,7 +96,7 @@ export default function LibrariesPage() {
               label={t('libraries.format')}
               value={format}
               onChange={value => setQueryParam('format', value === 'all' ? null : value, { replace: true })}
-              options={(['all', 'maven', 'npm'] as const).map(value => ({ value, label: t(`libraries.format_${value}`) }))}
+              options={(['all', ...FORMATS] as const).map(value => ({ value, label: t(`libraries.format_${value}`) }))}
             />
           </div>
         )}
@@ -145,6 +146,10 @@ export default function LibrariesPage() {
                       >
                         <LibraryName name={library.name} />
                       </Link>
+                      {/* The column is hidden on phones, and two formats can share a name. */}
+                      <span className="block pb-1 text-xs text-muted-foreground md:hidden">
+                        {t(`libraries.format_${library.format}`)}
+                      </span>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <StatusBadge>{t(`libraries.format_${library.format}`)}</StatusBadge>

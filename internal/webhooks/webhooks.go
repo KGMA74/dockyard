@@ -64,6 +64,7 @@ func (d *Dispatcher) Enqueue(ev events.Event) {
 	payload, err := json.Marshal(map[string]any{
 		"type":  ev.Type,
 		"name":  ev.Name,
+		"repo":  ev.Repo,
 		"tag":   ev.Tag,
 		"actor": ev.Actor,
 		"at":    time.Now().UTC().Format(time.RFC3339),

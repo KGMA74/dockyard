@@ -238,7 +238,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}
 	v2Token := s.auth.V2Token(s.v2AnonymousPull)
 
-	// ── Libraries (Maven, npm) — intercepted before the Echo router too ───────
+	// ── Libraries (Maven, npm, PyPI, Cargo) — intercepted before the Echo router too ───────
 	var libraries http.Handler
 	if s.packages != nil {
 		libraries = s.auth.PackageMiddleware(

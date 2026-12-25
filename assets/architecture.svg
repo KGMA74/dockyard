@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" width="1440" height="850" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">Dockyard architecture</title>
-  <desc id="d">Docker, CI pipelines, build tools, Kubernetes and people reach Dockyard on one port. Every request passes the access layer: accounts, robots, single sign-on, roles and repository patterns. The registry engine then serves images on /v2 and libraries on /maven and /npm. Files go to the local disk or an S3 bucket; accounts, scans, policies and the audit log go to an embedded SQLite database. Events drive Trivy scans, replication, webhooks and the live console. Every night, retention, garbage collection and cleanup run. An upstream registry is used in proxy and mirror modes.</desc>
+  <desc id="d">Docker, CI pipelines, build tools, Kubernetes and people reach Dockyard on one port. Every request passes the access layer: accounts, robots, single sign-on, roles and repository patterns. The registry engine then serves images on /v2 and libraries on /maven, /npm, /pypi and /cargo. Files go to the local disk or an S3 bucket; accounts, scans, policies and the audit log go to an embedded SQLite database. Events drive Trivy scans, replication, webhooks and the live console. Every night, retention, garbage collection and cleanup run. An upstream registry is used in proxy and mirror modes.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748B"/></marker>
     <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563EB"/></marker>
@@ -27,7 +27,7 @@
   </defs>
   <rect width="1440" height="850" rx="18" fill="#F8FAFC"/>
   <text x="40" y="50" font-size="22" font-weight="700" fill="#0F172A">Dockyard</text>
-  <text x="40" y="73" class="s">Self-hosted artifact registry: Docker images, Maven libraries and npm packages.</text>
+  <text x="40" y="73" class="s">Self-hosted artifact registry: Docker images and Maven, npm, PyPI and Cargo libraries.</text>
   <text x="860" y="50" class="s">A push, step by step:</text>
   <text x="988" y="50" class="step">1 push<set attributeName="fill" to="#2563EB" begin="tA.begin" end="tA.end"/></text>
   <text x="1044" y="50" class="step">2 rights<set attributeName="fill" to="#2563EB" begin="tB.begin" end="tB.end"/></text>
@@ -53,7 +53,7 @@
   <text x="92" y="276" class="s">image pull secret</text>
   <rect x="40" y="326" width="230" height="78" rx="12" class="card client"/>
   <g transform="translate(56 342)" class="i"><path d="M5 4v16M9 4v16M13 5l5 15"/><path d="M3 20h18"/></g>
-  <text x="92" y="355" class="t">Gradle, Maven, npm</text>
+  <text x="92" y="355" class="t">Gradle, npm, pip, Cargo</text>
   <text x="92" y="374" class="s">publish and install</text>
   <rect x="40" y="424" width="230" height="78" rx="12" class="card client"/>
   <g transform="translate(56 440)" class="i"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-3 4-9.5 5"/></g>
@@ -69,7 +69,7 @@
   <rect x="312" y="185" width="166" height="22" rx="11" class="host"/><text x="395" y="200" class="ht" text-anchor="middle">/v2</text>
   <rect x="312" y="212" width="166" height="22" rx="11" class="host"/><text x="395" y="227" class="ht" text-anchor="middle">/v2/token</text>
   <rect x="312" y="341" width="166" height="22" rx="11" class="host"/><text x="395" y="356" class="ht" text-anchor="middle">/maven</text>
-  <rect x="312" y="368" width="166" height="22" rx="11" class="host"/><text x="395" y="383" class="ht" text-anchor="middle">/npm</text>
+  <rect x="312" y="368" width="166" height="22" rx="11" class="host"/><text x="395" y="383" class="ht" text-anchor="middle">/npm  /pypi  /cargo</text>
   <rect x="312" y="497" width="166" height="22" rx="11" class="host"/><text x="395" y="512" class="ht" text-anchor="middle">/api/admin</text>
   <rect x="312" y="524" width="166" height="22" rx="11" class="host"/><text x="395" y="539" class="ht" text-anchor="middle">/</text>
   <path d="M270 169 C 290 169, 290 190, 310 190" class="eb"/>
@@ -95,8 +95,8 @@
   <text x="794" y="222" class="s">embedded, proxy, mirror</text>
   <rect x="792" y="238" width="142" height="24" rx="12" class="pill"/><text x="863" y="254" class="pt" text-anchor="middle">Docker images (V2)</text>
   <rect x="940" y="238" width="142" height="24" rx="12" class="pill"/><text x="1011" y="254" class="pt" text-anchor="middle">multi-arch</text>
-  <rect x="792" y="269" width="142" height="24" rx="12" class="new"/><text x="863" y="285" class="nt" text-anchor="middle">Maven libraries</text>
-  <rect x="940" y="269" width="142" height="24" rx="12" class="new"/><text x="1011" y="285" class="nt" text-anchor="middle">npm libraries</text>
+  <rect x="792" y="269" width="142" height="24" rx="12" class="new"/><text x="863" y="285" class="nt" text-anchor="middle">Maven, npm</text>
+  <rect x="940" y="269" width="142" height="24" rx="12" class="new"/><text x="1011" y="285" class="nt" text-anchor="middle">PyPI, Cargo</text>
   <rect x="792" y="300" width="142" height="24" rx="12" class="pill"/><text x="863" y="316" class="pt" text-anchor="middle">cosign signatures</text>
   <rect x="940" y="300" width="142" height="24" rx="12" class="pill"/><text x="1011" y="316" class="pt" text-anchor="middle">pull blocking</text>
   <rect x="792" y="331" width="142" height="24" rx="12" class="pill"/><text x="863" y="347" class="pt" text-anchor="middle">quotas</text>

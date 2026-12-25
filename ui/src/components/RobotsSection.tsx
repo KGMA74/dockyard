@@ -223,7 +223,7 @@ steps:
   - uses: actions/checkout@v4
   - uses: KGMA74/dockyard/.github/actions/publish@main
     with:
-      format: gradle   # or maven, npm
+      format: gradle   # or maven, npm, pypi, cargo
       username: ${robot.username}
       audience: ${identity.audience}`
                 : `permissions: { contents: read, id-token: write }

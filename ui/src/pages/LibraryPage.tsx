@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { deletePackageVersion, type LibraryVersion } from '@/api'
 import { formatBytes } from '@/lib/format'
-import { installSnippet, installTools, libraryName, type InstallTool, type LibraryFormat } from '@/lib/libraries'
+import { installSnippet, installTools, isPrerelease, libraryName, type InstallTool, type LibraryFormat } from '@/lib/libraries'
 import { keys, useInvalidate, usePackageVersions, useScans } from '@/lib/queries'
 import { Link, navigate } from '@/lib/router'
 import { useSession } from '@/lib/session'
@@ -52,7 +52,7 @@ function InstallPanel({ format, name, version }: { format: LibraryFormat; name: 
         />
       }
     >
-      <CodeBlock shell={format === 'npm'} className="bg-card">
+      <CodeBlock shell={tool !== 'gradle' && tool !== 'maven' && tool !== 'pip'} className="bg-card">
         {installSnippet(tool, name, version)}
       </CodeBlock>
     </Section>
@@ -60,12 +60,14 @@ function InstallPanel({ format, name, version }: { format: LibraryFormat; name: 
 }
 
 function VersionRow({
+  format,
   version,
   selected,
   onSelect,
   onDelete,
   scan,
 }: {
+  format: LibraryFormat
   version: LibraryVersion
   selected: boolean
   onSelect: () => void
@@ -100,11 +102,17 @@ function VersionRow({
           >
             {version.version}
           </button>
-          {version.tags.map(tag => (
-            <StatusBadge key={tag} tone={tag === 'latest' ? 'info' : 'neutral'}>
-              {tag}
-            </StatusBadge>
-          ))}
+          {version.tags.map(tag =>
+            format === 'cargo' && tag === 'yanked' ? (
+              <span key={tag} title={t('library.yankedBody')}>
+                <StatusBadge tone="warning">{t('library.yanked')}</StatusBadge>
+              </span>
+            ) : (
+              <StatusBadge key={tag} tone={tag === 'latest' ? 'info' : 'neutral'}>
+                {tag}
+              </StatusBadge>
+            ),
+          )}
           {scan && <span className="ml-1 shrink-0">{scan}</span>}
         </span>
         <span className="hidden w-40 truncate text-right text-xs text-muted-foreground lg:block" title={version.created_by}>
@@ -149,10 +157,15 @@ export default function LibraryPage({ repo }: { repo: string }) {
 
   const name = libraryName(repo) ?? repo
   const list = versions.data?.versions ?? []
+  const yanked = (item: LibraryVersion) => versions.data?.format === 'cargo' && item.tags.includes('yanked')
+  const live = list.filter(item => !yanked(item))
   // What an install without a version gets: npm's "latest", else the highest
   // stable version (the list is sorted, newest first).
   const latest =
-    list.find(item => item.tags.includes('latest')) ?? list.find(item => !item.version.includes('-')) ?? list[0]
+    list.find(item => item.tags.includes('latest')) ??
+    live.find(item => !isPrerelease(versions.data?.format ?? 'maven', item.version)) ??
+    live[0] ??
+    list[0]
   const current = list.find(item => item.version === picked) ?? latest
 
   if (versions.isError && isUnavailable(versions.error)) {
@@ -195,6 +208,7 @@ export default function LibraryPage({ repo }: { repo: string }) {
                 {data.versions.map(version => (
                   <VersionRow
                     key={version.version}
+                    format={data.format}
                     version={version}
                     selected={version === current}
                     onSelect={() => setPicked(version.version)}

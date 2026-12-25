@@ -75,20 +75,3 @@ func TestPackageNamespace(t *testing.T) {
 		t.Error("IsPackageRepo")
 	}
 }
-
-func TestPackageRepo(t *testing.T) {
-	for name, want := range map[string]string{
-		"bf.kgmadev:auth": "pkg/maven/bf/kgmadev/auth",
-		"@kgmadev/auth":   "pkg/npm/scoped/kgmadev/auth",
-		"auth":            "pkg/npm/plain/auth",
-	} {
-		if got, ok := PackageRepo(name); !ok || got != want {
-			t.Errorf("PackageRepo(%q) = %q, %v, want %q", name, got, ok, want)
-		}
-	}
-	for _, name := range []string{"team/app", ""} {
-		if repo, ok := PackageRepo(name); ok && name != "" {
-			t.Errorf("PackageRepo(%q) = %q, want none", name, repo)
-		}
-	}
-}

@@ -186,7 +186,7 @@ func (s *Service) distTags(repo string, files []store.PackageFile) (map[string]s
 		for i, f := range files {
 			versions[i] = f.Version
 		}
-		tags["latest"] = highestVersion(versions)
+		tags["latest"] = highestVersion(string(reference.FormatNpm), versions)
 	}
 	return tags, nil
 }

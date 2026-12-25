@@ -24,6 +24,7 @@ type Admin struct {
 type Cached struct {
 	Maven bool `json:"maven"`
 	Npm   bool `json:"npm"`
+	Pypi  bool `json:"pypi"`
 }
 
 func NewAdmin(svc *Service, publicURL string, cached Cached) *Admin {
@@ -76,24 +77,12 @@ func (a *Admin) List(c echo.Context) error {
 		sum.UpdatedAt = max(sum.UpdatedAt, row.CreatedAt)
 		versions = append(versions, row.Version)
 		if i == len(rows)-1 || rows[i+1].Repo != row.Repo {
-			if sum.Latest, err = a.latest(sum, versions); err != nil {
+			if sum.Latest, err = a.svc.latest(sum.Format, sum.Repo, versions); err != nil {
 				return fail(c, err)
 			}
 		}
 	}
 	return c.JSON(http.StatusOK, map[string]any{"enabled": true, "public_url": a.publicURL, "packages": out, "total": len(out), "cached": a.cached})
-}
-
-// latest is what an install without a version gets: npm's dist-tag, else the
-// highest version.
-func (a *Admin) latest(sum *Summary, versions []string) (string, error) {
-	if sum.Format == string(reference.FormatNpm) {
-		tags, err := a.svc.db.PackageTags(sum.Repo)
-		if err != nil || tags["latest"] != "" {
-			return tags["latest"], err
-		}
-	}
-	return highestVersion(versions), nil
 }
 
 // Versions — GET /api/admin/packages/versions?name=<repo>, newest first.
@@ -133,7 +122,19 @@ func (a *Admin) Versions(c echo.Context) error {
 			}
 		}
 	}
-	slices.SortFunc(order, func(x, y string) int { return compareVersions(y, x) })
+	if files[0].Format == string(reference.FormatCargo) {
+		tags, err := a.svc.db.PackageTags(repo)
+		if err != nil {
+			return fail(c, err)
+		}
+		for tag, version := range tags {
+			if v := byVersion[version]; v != nil && tag == cargoYankTag+version {
+				v.Tags = append(v.Tags, "yanked")
+			}
+		}
+	}
+	compare := versionOrder(files[0].Format)
+	slices.SortFunc(order, func(x, y string) int { return compare(y, x) })
 	out := make([]*Version, len(order))
 	for i, version := range order {
 		out[i] = byVersion[version]

@@ -7,6 +7,7 @@ import "sync"
 type Event struct {
 	Type  string `json:"type"` // push | delete | retention | gc | scan | import | quota_warning | package
 	Name  string `json:"name"`
+	Repo  string `json:"repo,omitempty"` // package: where it is stored; two formats can share a name
 	Tag   string `json:"tag,omitempty"`
 	Actor string `json:"actor,omitempty"`
 }

@@ -1,7 +1,7 @@
-// Package upstream serves public libraries (Maven Central, npmjs) from a disk
+// Package upstream serves public libraries (Maven Central, npmjs, PyPI) from a disk
 // cache: builds go faster, and keep working when the public registry does not.
 //
-// Public libraries live at their own addresses, /cache/maven and /cache/npm,
+// Public libraries live at their own addresses, /cache/maven, /cache/npm and /cache/pypi,
 // apart from the private ones. A build tool told to look for a private name
 // at /maven or /npm can therefore never be handed a public package somebody
 // published under the same name ("dependency confusion").
@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"dockyard/internal/auth"
+	"dockyard/internal/pypi"
 )
 
 const (
@@ -45,10 +46,10 @@ const (
 )
 
 type Config struct {
-	Maven, Npm string // upstream addresses without trailing slash, "" = off
-	PublicURL  string // address clients use, no trailing slash
-	Dir        string
-	MaxBytes   int64
+	Maven, Npm, Pypi string // upstream addresses without trailing slash, "" = off
+	PublicURL        string // address clients use, no trailing slash
+	Dir              string
+	MaxBytes         int64
 	// IsPrivate tells whether a library of that name is published here, in
 	// which case the public one is refused.
 	IsPrivate func(format, name string) (bool, error)
@@ -94,12 +95,14 @@ func New(cfg Config) (*Cache, error) {
 
 // request is one parsed address.
 type request struct {
-	format string // "maven" or "npm"
-	name   string // group:artifact, or the npm package
+	format string // "maven", "npm" or "pypi"
+	name   string // group:artifact, or the npm or Python package
 	remote string // address upstream
 	list   bool   // a list of versions, which changes
 	mime   string
-	brief  bool // npm's abbreviated list
+	brief  bool   // npm's abbreviated list
+	file   string // pypi: the file asked for, whose address is on the project's page
+	sha256 string // expected checksum, when known
 }
 
 var (
@@ -152,6 +155,9 @@ func (c *Cache) parse(r *http.Request) (request, error) {
 		}
 		return req, nil
 	}
+	if p, ok := strings.CutPrefix(rest, "pypi/"); ok && c.cfg.Pypi != "" {
+		return c.parsePypi(p)
+	}
 	return request{}, errNotFound
 }
 
@@ -160,7 +166,7 @@ func (c *Cache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		auth.WritePackageError(w, http.StatusMethodNotAllowed, "this address only serves public libraries: publish to /maven or /npm")
+		auth.WritePackageError(w, http.StatusMethodNotAllowed, "this address only serves public libraries: publish to /maven, /npm or /pypi")
 		return
 	}
 	req, err := c.parse(r)
@@ -179,13 +185,25 @@ func (c *Cache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("%s is a private library of this server: get it from /%s, not from the public cache", req.name, req.format))
 		return
 	}
-	f, err := c.open(req)
+	var f *os.File
+	switch {
+	case req.format == "pypi" && req.list:
+		if err = c.servePypiPage(w, r, req.name); err == nil {
+			return
+		}
+	case req.format == "pypi":
+		if err = c.locatePypi(&req); err == nil {
+			f, err = c.open(req)
+		}
+	default:
+		f, err = c.open(req)
+	}
 	switch {
 	case errors.Is(err, errNotFound):
 		auth.WritePackageError(w, http.StatusNotFound, "not found")
 		return
 	case err != nil:
-		slog.Warn("library cache: download failed", "url", req.remote, "err", err)
+		slog.Warn("library cache: download failed", "name", req.name, "url", req.remote, "err", err)
 		auth.WritePackageError(w, http.StatusBadGateway, "the public registry did not answer")
 		return
 	}
@@ -243,6 +261,9 @@ func (c *Cache) download(req request, dst string) error {
 	if req.brief {
 		out.Header.Set("Accept", npmBrief)
 	}
+	if req.format == "pypi" && req.list {
+		out.Header.Set("Accept", pypi.JSONType)
+	}
 	resp, err := c.client.Do(out)
 	if err != nil {
 		return err
@@ -253,6 +274,11 @@ func (c *Cache) download(req request, dst string) error {
 		return errNotFound
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	if req.format == "pypi" && req.list {
+		if err := checkPypiPage(resp); err != nil {
+			return err
+		}
 	}
 
 	body, limit := io.Reader(resp.Body), int64(maxFileBytes)
@@ -281,12 +307,16 @@ func (c *Cache) download(req request, dst string) error {
 		return err
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	n, err := io.Copy(tmp, io.LimitReader(body, limit+1))
+	sum := sha256.New()
+	n, err := io.Copy(io.MultiWriter(tmp, sum), io.LimitReader(body, limit+1))
 	if err = errors.Join(err, tmp.Close()); err != nil {
 		return err
 	}
 	if n > limit {
 		return errors.New("file too large")
+	}
+	if req.sha256 != "" && req.sha256 != hex.EncodeToString(sum.Sum(nil)) {
+		return errors.New("checksum mismatch")
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err

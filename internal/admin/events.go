@@ -71,5 +71,9 @@ func Events(hub *events.Hub) echo.HandlerFunc {
 // ev. Only events that name a repository the account can read get through;
 // registry-wide ones (gc, quota warnings) are admin business.
 func eventVisible(p auth.Principal, ev events.Event) bool {
-	return reference.ValidName(ev.Name) && auth.MatchesRepo(p.RepoPatterns, ev.Name)
+	repo := ev.Name
+	if ev.Repo != "" {
+		repo = ev.Repo
+	}
+	return reference.ValidName(repo) && auth.MatchesRepo(p.RepoPatterns, repo)
 }

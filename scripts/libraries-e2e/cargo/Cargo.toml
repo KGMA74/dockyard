@@ -1,0 +1,9 @@
+[package]
+name = "kgmadev-e2e"
+version = "1.0.0"
+edition = "2021"
+description = "Published by Dockyard's CI"
+license = "MIT"
+publish = ["dockyard"]
+
+[workspace]

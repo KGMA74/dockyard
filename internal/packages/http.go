@@ -18,7 +18,7 @@ type Audit interface {
 	ClientIP(r *http.Request) string
 }
 
-// Handler serves /maven and /npm. It must sit behind
+// Handler serves /maven, /npm, /pypi and /cargo. It must sit behind
 // auth.Manager.PackageMiddleware.
 type Handler struct {
 	svc       *Service
@@ -72,6 +72,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{})
 	case path.Route == reference.NpmWhoami && read:
 		writeJSON(w, map[string]string{"username": actor(r)})
+	case path.Route == reference.PypiUpload:
+		err = h.pypiUpload(w, r, path)
+	case path.Route == reference.PypiProject && read:
+		err = h.pypiProject(w, r, path)
+	case path.Route == reference.PypiFile && read:
+		err = h.serveFile(w, r, path)
+	case path.Route == reference.CargoConfig && read:
+		h.cargoConfig(w)
+	case path.Route == reference.CargoIndex && read:
+		err = h.cargoIndex(w, path)
+	case path.Route == reference.CargoDownload && read:
+		err = h.serveFile(w, r, path)
+	case path.Route == reference.CargoPublish:
+		err = h.cargoPublish(w, r, path)
+	case path.Route == reference.CargoSearch && read:
+		err = h.cargoSearch(w, r)
+	case path.Route == reference.CargoYank && r.Method == http.MethodDelete:
+		err = h.cargoYank(w, path, true)
+	case path.Route == reference.CargoUnyank && put:
+		err = h.cargoYank(w, path, false)
 	default:
 		auth.WritePackageError(w, http.StatusMethodNotAllowed,
 			"not supported: versions are deleted from the Dockyard console")
@@ -86,10 +106,14 @@ type badRequest struct{ error }
 
 func (e badRequest) Unwrap() error { return e.error }
 
+// forbidden marks a refusal for lack of rights.
+type forbidden struct{ error }
+
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var tooLarge *http.MaxBytesError
 	var quota *store.QuotaExceeded
 	var bad badRequest
+	var denied forbidden
 	switch {
 	case errors.Is(err, ErrNotFound):
 		auth.WritePackageError(w, http.StatusNotFound, "not found")
@@ -100,6 +124,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 			"file larger than the limit set by PACKAGES_MAX_UPLOAD_MB")
 	case errors.As(err, &quota):
 		auth.WritePackageError(w, http.StatusInsufficientStorage, quota.Error())
+	case errors.As(err, &denied):
+		auth.WritePackageError(w, http.StatusForbidden, denied.Error())
 	case errors.As(err, &bad):
 		auth.WritePackageError(w, http.StatusBadRequest, bad.Error())
 	default:

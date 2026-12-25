@@ -1662,11 +1662,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List libraries (Maven, npm)
+         * List libraries (Maven, npm, PyPI, Cargo)
          * @description Filtered to the repositories the account may read (`pkg/…`). Answers
          *     with `enabled: false` and no library when `PACKAGES_ENABLED` is off.
-         *     Libraries are published and installed on `/maven` and `/npm` with the
-         *     ecosystems' own tools, not through this API.
+         *     Libraries are published and installed on `/maven`, `/npm`, `/pypi` and
+         *     `/cargo` with the ecosystems' own tools, not through this API.
          */
         get: {
             parameters: {
@@ -1687,10 +1687,11 @@ export interface paths {
                             enabled: boolean;
                             /** @description Address build tools use (PACKAGES_PUBLIC_URL). */
                             public_url: string;
-                            /** @description Public registries served from a cache at /cache/maven and /cache/npm. */
+                            /** @description Public registries served from a cache at /cache/maven, /cache/npm and /cache/pypi. */
                             cached: {
                                 maven: boolean;
                                 npm: boolean;
+                                pypi: boolean;
                             };
                             packages: components["schemas"]["Library"][];
                             total: number;
@@ -1735,7 +1736,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            format: "maven" | "npm";
+                            format: "maven" | "npm" | "pypi" | "cargo";
                             name: string;
                             repo: string;
                             versions: components["schemas"]["LibraryVersion"][];
@@ -3756,7 +3757,7 @@ export interface components {
         };
         Library: {
             /** @enum {string} */
-            format: "maven" | "npm";
+            format: "maven" | "npm" | "pypi" | "cargo";
             /** @example bf.kgmadev:thil-starter */
             name: string;
             /** @example pkg/maven/bf/kgmadev/thil-starter */
@@ -3769,7 +3770,7 @@ export interface components {
         };
         LibraryVersion: {
             version: string;
-            /** @description npm dist-tags pointing at this version. */
+            /** @description npm dist-tags pointing at this version, or `yanked` for a withdrawn crate. */
             tags: string[];
             size_bytes: number;
             /** Format: date-time */

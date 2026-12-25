@@ -157,7 +157,7 @@ scan:
   insecureRegistry: true
 
 libraries:
-  # Maven and npm repositories on /maven and /npm, next to the images
+  # Maven, npm, PyPI and Cargo repositories, next to the images
   # (registry.mode=embedded only). See LIBRARIES.md.
   # Before enabling: image names starting with "pkg/" become reserved.
   enabled: false
@@ -166,11 +166,12 @@ libraries:
   # Largest file accepted. An npm publication is held in memory whole: keep
   # resources.limits.memory well above this.
   maxUploadMB: 100
-  # Also serve public libraries from a cache on the volume, at /cache/maven
-  # and /cache/npm. Empty = off. Leave room for maxMB on the volume.
+  # Also serve public libraries from a cache on the volume, at /cache/maven,
+  # /cache/npm and /cache/pypi. Empty = off. Leave room for maxMB on the volume.
   cache:
     maven: ""  # https://repo.maven.apache.org/maven2
     npm: ""    # https://registry.npmjs.org
+    pypi: ""   # https://pypi.org
     maxMB: 5120
 
 tls:
