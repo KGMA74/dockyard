@@ -4,6 +4,8 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
+## 0.11.2 - 2026-12-26
+
 ### Added
 
 - `dockyard-cli libraries publish`: publish a Maven POM with its jars, an npm tarball or Python wheels and sdists, with a robot account, as in CI.
