@@ -50,8 +50,8 @@ func (h *InsightsHandler) Get(c echo.Context) error {
 }
 
 // topRepositories sizes each repository by summing its unique referenced blob
-// sizes (config + layers, deduplicated per repo). Multi-arch children tagged
-// only by digest contribute through their own manifests.
+// sizes (config + layers, deduplicated per repo). A multi-platform index is
+// sized through the manifests it lists: it holds no layer itself.
 func (h *InsightsHandler) topRepositories(limit int) ([]repoSize, error) {
 	repos, err := h.backend.ListRepositories()
 	if err != nil {
@@ -65,32 +65,9 @@ func (h *InsightsHandler) topRepositories(limit int) ([]repoSize, error) {
 			continue
 		}
 		seen := map[string]int64{}
+		visited := map[string]bool{}
 		for _, tag := range tags {
-			raw, _, err := h.backend.GetManifest(repo, tag)
-			if err != nil {
-				continue
-			}
-			var m struct {
-				Config struct {
-					Size   int64  `json:"size"`
-					Digest string `json:"digest"`
-				} `json:"config"`
-				Layers []struct {
-					Size   int64  `json:"size"`
-					Digest string `json:"digest"`
-				} `json:"layers"`
-			}
-			if err := json.Unmarshal(raw, &m); err != nil {
-				continue
-			}
-			if m.Config.Digest != "" {
-				seen[m.Config.Digest] = m.Config.Size
-			}
-			for _, l := range m.Layers {
-				if l.Digest != "" {
-					seen[l.Digest] = l.Size
-				}
-			}
+			h.addBlobs(repo, tag, seen, visited, 0)
 		}
 		var total int64
 		for _, size := range seen {
@@ -103,4 +80,49 @@ func (h *InsightsHandler) topRepositories(limit int) ([]repoSize, error) {
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// maxIndexDepth bounds nested indexes; real ones nest once, at most twice.
+const maxIndexDepth = 2
+
+// addBlobs records the blobs of the manifest at ref, following an index to
+// its platforms. visited keeps a platform shared by two tags from being
+// read twice.
+func (h *InsightsHandler) addBlobs(repo, ref string, seen map[string]int64, visited map[string]bool, depth int) {
+	raw, digest, err := h.backend.GetManifest(repo, ref)
+	if err != nil || visited[digest] {
+		return
+	}
+	visited[digest] = true
+	var m struct {
+		Config struct {
+			Size   int64  `json:"size"`
+			Digest string `json:"digest"`
+		} `json:"config"`
+		Layers []struct {
+			Size   int64  `json:"size"`
+			Digest string `json:"digest"`
+		} `json:"layers"`
+		Manifests []struct {
+			Digest string `json:"digest"`
+		} `json:"manifests"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return
+	}
+	if m.Config.Digest != "" {
+		seen[m.Config.Digest] = m.Config.Size
+	}
+	for _, l := range m.Layers {
+		if l.Digest != "" {
+			seen[l.Digest] = l.Size
+		}
+	}
+	if depth < maxIndexDepth {
+		for _, child := range m.Manifests {
+			if child.Digest != "" {
+				h.addBlobs(repo, child.Digest, seen, visited, depth+1)
+			}
+		}
+	}
 }

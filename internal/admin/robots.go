@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"dockyard/internal/audit"
 	"dockyard/internal/auth"
 	"dockyard/internal/store"
 
@@ -81,6 +82,7 @@ func (h *RobotsHandler) Create(c echo.Context) error {
 	if len(body.Name) > 64 || !robotName.MatchString(body.Name) {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "name must be lowercase letters and digits, optionally separated by . _ or - (at most 64 characters)"})
 	}
+	audit.SetTarget(c, auth.RobotPrefix+body.Name)
 	if body.Role != store.RolePusher && body.Role != store.RoleReader {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "role must be pusher or reader"})
 	}
@@ -142,10 +144,13 @@ func (h *RobotsHandler) Rotate(c echo.Context) error {
 	if msg != "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
 	}
-	if r, err := h.store.RobotByID(id); err != nil {
+	current, err := h.store.RobotByID(id)
+	if err != nil {
 		return robotError(c, err)
-	} else if r.Identity != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "this robot has no secret: it signs in with tokens of " + r.Identity.Issuer})
+	}
+	audit.SetTarget(c, auth.RobotPrefix+current.Name)
+	if current.Identity != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "this robot has no secret: it signs in with tokens of " + current.Identity.Issuer})
 	}
 	secret, hash, err := auth.NewRobotSecret()
 	if err != nil {
@@ -193,6 +198,7 @@ func (h *RobotsHandler) Update(c echo.Context) error {
 	if err != nil {
 		return robotError(c, err)
 	}
+	audit.SetTarget(c, auth.RobotPrefix+current.Name)
 	if body.Identity != nil {
 		if current.Identity == nil {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "this robot signs in with a secret: create a new robot to sign in with tokens"})
@@ -227,6 +233,9 @@ func (h *RobotsHandler) Delete(c echo.Context) error {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid robot id"})
+	}
+	if r, err := h.store.RobotByID(id); err == nil {
+		audit.SetTarget(c, auth.RobotPrefix+r.Name)
 	}
 	if err := h.store.DeleteRobot(id); err != nil {
 		return robotError(c, err)

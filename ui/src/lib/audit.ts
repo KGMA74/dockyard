@@ -43,6 +43,7 @@ const ADMIN_ROUTES: [RegExp, string][] = [
   [/^DELETE \/api\/admin\/vulnerability-policy\/allowlist\/[^/]+$/, 'disallowCve'],
   [/^POST \/api\/admin\/robots$/, 'createRobot'],
   [/^POST \/api\/admin\/robots\/[^/]+\/secret$/, 'rotateRobot'],
+  [/^PUT \/api\/admin\/robots\/[^/]+$/, 'updateRobot'],
   [/^DELETE \/api\/admin\/robots\/[^/]+$/, 'deleteRobot'],
   [/^PUT \/api\/admin\/sso$/, 'updateSso'],
   [/^POST \/api\/admin\/sso\/test$/, 'testSso'],
@@ -65,7 +66,10 @@ export function auditTarget(entry: AuditEntry): string {
     return entry.tag ? `${name}:${entry.tag}` : name
   }
   const match = entry.action.match(/^(?:PUT|DELETE) \/api\/admin\/users\/([^/]+)$/)
-  return match ? decodeURIComponent(match[1]) : ''
+  if (match) return decodeURIComponent(match[1])
+  // The server names a target that its route does not hold: a robot, a new user.
+  if (/^(?:POST|PUT|DELETE) \/api\/admin\/(?:robots|users)\b/.test(entry.action)) return entry.details ?? ''
+  return ''
 }
 
 export function resultTone(result: string): Tone {

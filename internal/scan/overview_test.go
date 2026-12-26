@@ -13,12 +13,12 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// fakeResolver knows which name@digest still exist in the registry.
-type fakeResolver map[string]bool
+// fakeResolver maps name@tag-or-digest to the digest the registry has now.
+type fakeResolver map[string]string
 
 func (f fakeResolver) GetManifest(name, reference string) ([]byte, string, error) {
-	if f[name+"@"+reference] {
-		return []byte("{}"), reference, nil
+	if digest, ok := f[name+"@"+reference]; ok {
+		return []byte("{}"), digest, nil
 	}
 	return nil, "", errors.New("manifest unknown")
 }
@@ -54,6 +54,9 @@ func TestVulnerabilityOverview(t *testing.T) {
 	b := finishedScan(t, st, "team/web", "2.0", digestOf("b"), map[string]string{"CVE-2024-0003": "LOW"})
 	// team/old: deleted from the registry since its scan.
 	finishedScan(t, st, "team/old", "0.1", digestOf("c"), map[string]string{"CVE-2024-0001": "CRITICAL"})
+	// team/web:latest was pushed again: the scan of its old digest is not
+	// what a pull of latest gets, even though that digest still exists.
+	finishedScan(t, st, "team/web", "latest", digestOf("d"), map[string]string{"CVE-2024-0009": "CRITICAL"})
 	if err := st.AllowCVE("CVE-2024-0002", "not reachable", "admin", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +67,10 @@ func TestVulnerabilityOverview(t *testing.T) {
 	if _, err := policy.Update(false, "CRITICAL", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	resolver := fakeResolver{"team/api@" + digestOf("a"): true, "team/web@" + digestOf("b"): true}
+	resolver := fakeResolver{
+		"team/api@1.0": digestOf("a"), "team/web@2.0": digestOf("b"),
+		"team/web@latest": digestOf("e"), "team/web@" + digestOf("d"): digestOf("d"),
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/vulnerabilities", nil)
 	rec := httptest.NewRecorder()

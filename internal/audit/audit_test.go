@@ -94,6 +94,24 @@ func TestAdminMiddlewareRecordsMutations(t *testing.T) {
 	}
 }
 
+// A handler whose target is in its JSON body names it: the robot created
+// must not read "—" in the activity feed.
+func TestAdminMiddlewareRecordsTheHandlersTarget(t *testing.T) {
+	rec, st := newRecorder(t)
+	mw := rec.AdminMiddleware()(func(c echo.Context) error {
+		SetTarget(c, "robot+thilgate-sdk")
+		return c.NoContent(http.StatusCreated)
+	})
+	c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/api/admin/robots", nil), httptest.NewRecorder())
+	if err := mw(c); err != nil {
+		t.Fatal(err)
+	}
+	entries := lastEntries(t, st)
+	if len(entries) != 1 || entries[0].Details != "robot+thilgate-sdk" {
+		t.Fatalf("entries = %+v", entries)
+	}
+}
+
 func TestV2WrapperRecordsManifestWrites(t *testing.T) {
 	rec, st := newRecorder(t)
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
