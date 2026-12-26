@@ -398,7 +398,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Unknown */
+                /** @description Unknown, expired or already answered */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -422,7 +422,7 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        /** @description The machine's name */
+                        /** @description The machine's name, shown for approval */
                         client?: string;
                     };
                 };
@@ -494,7 +494,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Unknown */
+                /** @description Unknown, expired or already answered */
                 404: {
                     headers: {
                         [name: string]: unknown;

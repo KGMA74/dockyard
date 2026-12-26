@@ -198,7 +198,7 @@ paths:
             schema:
               type: object
               properties:
-                client: { type: string, description: The machine's name, shown for approval }
+                client: { type: string, description: "The machine's name, shown for approval" }
       responses:
         "200":
           description: The codes
@@ -230,7 +230,7 @@ paths:
                   client: { type: string }
                   ip: { type: string }
                   created_at: { type: string, format: date-time }
-        "404": { description: Unknown, expired or already answered }
+        "404": { description: "Unknown, expired or already answered" }
 
   /api/admin/auth/device/decision:
     post:
@@ -248,7 +248,7 @@ paths:
                 approve: { type: boolean }
       responses:
         "200": { description: Recorded }
-        "404": { description: Unknown, expired or already answered }
+        "404": { description: "Unknown, expired or already answered" }
 
   /api/admin/auth/device/token:
     post:
