@@ -52,6 +52,13 @@ const targetKey = "audit.target"
 // middleware records it as the entry's details.
 func SetTarget(c echo.Context, target string) { c.Set(targetKey, target) }
 
+// skipKey marks a request its handler recorded itself.
+const skipKey = "audit.skip"
+
+// Skip tells the middleware that the handler recorded the action itself, in
+// more detail: one action is one line of the journal.
+func Skip(c echo.Context) { c.Set(skipKey, true) }
+
 // AdminMiddleware audits every mutating /api/admin request (POST/PUT/DELETE)
 // after it ran, with the actor from the JWT principal and the resulting
 // status. Reads are not recorded.
@@ -66,6 +73,9 @@ func (r *Recorder) AdminMiddleware() echo.MiddlewareFunc {
 			// Auth endpoints are audited by the auth manager itself with
 			// richer labels (login/logout/change-password) — skip them here.
 			if strings.HasPrefix(c.Request().URL.Path, "/api/admin/auth/") {
+				return err
+			}
+			if skip, _ := c.Get(skipKey).(bool); skip {
 				return err
 			}
 			actor := ""
@@ -122,11 +132,16 @@ func (r *Recorder) V2Wrapper() func(http.Handler) http.Handler {
 	}
 }
 
-// List — GET /api/admin/audit?repo=&actor=&limit=&offset= (admin only)
+// List — GET /api/admin/audit?q=&failed=&repo=&actor=&limit=&offset= (admin only)
 func (r *Recorder) List(c echo.Context) error {
 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
 	offset, _ := strconv.Atoi(c.QueryParam("offset"))
-	entries, total, err := r.store.ListAudit(c.QueryParam("repo"), c.QueryParam("actor"), limit, offset)
+	entries, total, err := r.store.ListAudit(store.AuditFilter{
+		Repo:   c.QueryParam("repo"),
+		Actor:  c.QueryParam("actor"),
+		Query:  c.QueryParam("q"),
+		Failed: c.QueryParam("failed") == "true",
+	}, limit, offset)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 	}

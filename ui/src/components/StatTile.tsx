@@ -16,7 +16,7 @@ export default function StatTile({ icon: Icon, label, value, hint, trend }: Prop
   return (
     <div className="relative overflow-hidden rounded-xl border bg-card p-4">
       <div className="flex items-center gap-1.5 text-muted-foreground">
-        <Icon className="size-3.5" strokeWidth={1.5} />
+        <Icon className="size-3.5 shrink-0" strokeWidth={1.5} />
         <p className="text-xs font-medium">{label}</p>
       </div>
       {value === undefined ? (

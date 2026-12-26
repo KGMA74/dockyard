@@ -5,7 +5,6 @@ import type { SetupStepId } from '@/api'
 import { useSetup } from '@/lib/queries'
 import { Link } from '@/lib/router'
 import { useSession } from '@/lib/session'
-import { cn } from '@/lib/utils'
 import { Panel } from './kit'
 import { Button } from '@/components/ui/button'
 
@@ -84,40 +83,19 @@ export default function SetupChecklist() {
         </Button>
       </div>
       <ol className="divide-y">
-        {steps.data.map(step => {
-          const action = ACTION[step.id]
-          const label = t(`setup.steps.${step.id}.action`)
-          return (
-            <li key={step.id} className="flex items-center gap-3 px-4 py-2.5">
-              {step.done ? (
-                <CircleCheck
-                  className="size-4 shrink-0 text-success"
-                  aria-label={t('setup.done')}
-                />
-              ) : (
-                <Circle
-                  className="size-4 shrink-0 text-muted-foreground/60"
-                  aria-label={t('setup.todo')}
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    'text-sm',
-                    step.done &&
-                      'text-muted-foreground line-through decoration-muted-foreground/40',
-                  )}
-                >
-                  {t(`setup.steps.${step.id}.title`)}
-                </p>
-                {!step.done && (
-                  <p className="text-xs text-muted-foreground">
-                    {t(`setup.steps.${step.id}.body`)}
-                  </p>
-                )}
-              </div>
-              {!step.done && (
-                <Button asChild variant="outline" size="xs" className="shrink-0">
+        {steps.data
+          .filter(step => !step.done)
+          .map(step => {
+            const action = ACTION[step.id]
+            const label = t(`setup.steps.${step.id}.action`)
+            return (
+              <li key={step.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <Circle className="size-4 shrink-0 self-start text-muted-foreground/60 sm:self-center" aria-label={t('setup.todo')} />
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="text-sm">{t(`setup.steps.${step.id}.title`)}</p>
+                  <p className="text-xs text-muted-foreground text-pretty">{t(`setup.steps.${step.id}.body`)}</p>
+                </div>
+                <Button asChild variant="outline" size="xs" className="ml-7 shrink-0 sm:ml-0">
                   {action.to ? (
                     <Link to={action.to}>
                       {label}
@@ -128,9 +106,7 @@ export default function SetupChecklist() {
                       href={`#${action.anchor}`}
                       onClick={event => {
                         event.preventDefault()
-                        document
-                          .getElementById(action.anchor!)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        document.getElementById(action.anchor!)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                       }}
                     >
                       {label}
@@ -143,11 +119,23 @@ export default function SetupChecklist() {
                     </a>
                   )}
                 </Button>
-              )}
-            </li>
-          )
-        })}
+              </li>
+            )
+          })}
       </ol>
+      {done > 0 && (
+        <p className="flex items-start gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
+          <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+          <span>
+            {t('setup.alreadyDone', {
+              steps: steps.data
+                .filter(step => step.done)
+                .map(step => t(`setup.steps.${step.id}.title`))
+                .join(', '),
+            })}
+          </span>
+        </p>
+      )}
     </Panel>
   )
 }

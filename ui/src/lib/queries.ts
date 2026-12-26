@@ -96,7 +96,7 @@ export const useHealth = () => useQuery({ queryKey: keys.health, queryFn: getHea
 export const useInsights = (enabled = true) => useQuery({ queryKey: keys.insights, queryFn: getInsights, enabled })
 
 export const useAudit = (
-  params: { limit?: number; offset?: number; actor?: string; repo?: string },
+  params: { limit?: number; offset?: number; q?: string; failed?: boolean },
   enabled = true,
 ) =>
   useQuery({

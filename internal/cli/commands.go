@@ -2,11 +2,13 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"strings"
 	"text/tabwriter"
 
@@ -45,22 +47,50 @@ func table(headers ...string) *tabwriter.Writer {
 
 func loginCmd() *cobra.Command {
 	var username, password string
+	var noBrowser, passwordStdin bool
 	cmd := &cobra.Command{
 		Use:   "login <server-url>",
-		Short: "Authenticate and store the session in ~/.dockyard/config.json",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			if password == "" {
-				password = os.Getenv("DOCKYARD_PASSWORD")
+		Short: "Sign in and store the session in ~/.dockyard/config.json",
+		Long: `Signs in through the console, in your browser: single sign-on or password,
+whichever the server uses. On a machine without a browser, open the address on
+another one.
+
+With -u, signs in with a password instead, for scripts: from DOCKYARD_PASSWORD,
+--password-stdin or -p. Accounts of a single sign-on have none.`,
+		Example: `  dockyard-cli login https://registry.example.com
+  dockyard-cli login https://registry.example.com --no-browser
+  dockyard-cli login https://registry.example.com -u admin --password-stdin < password.txt`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if username == "" {
+				if password != "" || passwordStdin {
+					return errors.New("a password goes with a username: add -u")
+				}
+				open := openBrowser
+				if noBrowser {
+					open = nil
+				}
+				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+				defer stop()
+				return BrowserLogin(ctx, args[0], cmd.OutOrStdout(), open)
 			}
-			if username == "" || password == "" {
-				return fmt.Errorf("username (-u) and password (-p or DOCKYARD_PASSWORD) are required")
+			if passwordStdin {
+				raw, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 4096))
+				if err != nil {
+					return err
+				}
+				password = strings.TrimRight(string(raw), "\r\n")
+			}
+			if password = firstNonEmpty(password, os.Getenv("DOCKYARD_PASSWORD")); password == "" {
+				return errors.New("no password: set DOCKYARD_PASSWORD or use --password-stdin; or leave -u out to sign in with your browser")
 			}
 			return Login(args[0], username, password)
 		},
 	}
-	cmd.Flags().StringVarP(&username, "username", "u", "", "username")
-	cmd.Flags().StringVarP(&password, "password", "p", "", "password (or env DOCKYARD_PASSWORD)")
+	cmd.Flags().StringVarP(&username, "username", "u", "", "sign in with a password, as this user")
+	cmd.Flags().StringVarP(&password, "password", "p", "", "password (visible in the shell history: prefer the other two ways)")
+	cmd.Flags().BoolVar(&passwordStdin, "password-stdin", false, "read the password from stdin")
+	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "only print the address")
 	return cmd
 }
 

@@ -2,7 +2,7 @@
 // screen re-typed its own section header, status colours, copy button and
 // "Loading…" paragraph — which is why no two of them quite matched.
 
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { AlertCircle, Check, Copy, Loader2, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -99,7 +99,9 @@ export function Section({
     <section id={id} className="scroll-mt-16 space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          {/* As tall as a button without a description: panels side by side
+              start at the same height, whether or not one has an action. */}
+          <h2 className={cn('text-sm font-semibold', !description && 'flex min-h-7 items-center')}>{title}</h2>
           {description && <p className="max-w-3xl text-sm text-muted-foreground text-pretty">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -378,14 +380,32 @@ export function Segmented<T extends string>({
   )
 }
 
+/** A name that wraps after its separators (`/`, `:`, `.`, `-`) rather than in
+ *  the middle of a word or of a version number. */
+export function BreakableName({ children }: { children: string }) {
+  return (children.match(/(?:[^/:.-]|\.(?=\d))+(?:[/:-]|\.(?!\d))*|[/:.-]+/g) ?? []).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
+
 /** `group:artifact` or `@scope/name` with the owner dimmed, so the library
  *  itself stands out in a list that shares the same prefix. */
 export function LibraryName({ name }: { name: string }) {
   const cut = Math.max(name.lastIndexOf(':'), name.lastIndexOf('/')) + 1
   return (
-    <span className="min-w-0 font-mono text-[13px] wrap-anywhere whitespace-normal">
-      {cut > 0 && <span className="text-muted-foreground">{name.slice(0, cut)}</span>}
-      <span className="font-medium">{name.slice(cut)}</span>
+    <span className="min-w-0 font-mono text-[13px] wrap-break-word whitespace-normal">
+      {cut > 0 && (
+        <span className="text-muted-foreground">
+          <BreakableName>{name.slice(0, cut)}</BreakableName>
+        </span>
+      )}
+      <wbr />
+      <span className="font-medium">
+        <BreakableName>{name.slice(cut)}</BreakableName>
+      </span>
     </span>
   )
 }
@@ -432,13 +452,33 @@ export function EmptyState({
   description,
   children,
   className,
+  compact,
+  heading,
 }: {
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>
   title: React.ReactNode
   description?: React.ReactNode
   children?: React.ReactNode
   className?: string
+  /** One line, for a section among others: an empty list should not take
+   *  more room than a full one. */
+  compact?: boolean
+  /** The whole page is this message: its title is the page's heading. */
+  heading?: boolean
 }) {
+  if (compact) {
+    return (
+      <div className={cn('flex items-start gap-3 px-4 py-3.5', className)}>
+        {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />}
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-sm font-medium">{title}</p>
+          {description && <p className="text-sm text-muted-foreground text-pretty">{description}</p>}
+          {children}
+        </div>
+      </div>
+    )
+  }
+  const Title = heading ? 'h1' : 'p'
   return (
     <div className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}>
       {Icon && (
@@ -447,7 +487,7 @@ export function EmptyState({
         </div>
       )}
       <div className="space-y-1">
-        <p className="text-sm font-medium">{title}</p>
+        <Title className="text-sm font-medium">{title}</Title>
         {description && <p className="mx-auto max-w-md text-sm text-muted-foreground text-pretty">{description}</p>}
       </div>
       {children}
@@ -824,6 +864,21 @@ export function QueryPanel<T>({
   const data = query.data as T
   if (empty && isEmpty?.(data)) return <Panel>{empty}</Panel>
   return <>{children(data)}</>
+}
+
+/** The rest of a long list, on demand, as the last row of its panel. */
+export function ShowMore({ hidden, onClick }: { hidden: number; onClick: () => void }) {
+  const { t } = useTranslation()
+  if (hidden <= 0) return null
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full border-t px-4 py-2.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:bg-muted/50"
+    >
+      {t('kit.showMore', { count: hidden })}
+    </button>
+  )
 }
 
 /** Icon-only row action with an accessible name and a tooltip. */

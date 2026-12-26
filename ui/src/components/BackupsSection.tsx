@@ -44,7 +44,7 @@ export default function BackupsSection() {
         query={status}
         skeletonRows={2}
         isEmpty={data => !data.enabled}
-        empty={<EmptyState icon={DatabaseBackup} title={t('backups.offTitle')} description={t('backups.offBody')} />}
+        empty={<EmptyState compact icon={DatabaseBackup} title={t('backups.offTitle')} description={t('backups.offBody')} />}
       >
         {data => {
           const latest = data.backups[0]

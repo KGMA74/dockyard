@@ -13,11 +13,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log in */
+        /**
+         * Log in
+         * @description With `X-Dockyard-Session: cookie`, the refresh token is set in an
+         *     HttpOnly cookie instead of the body. Same for the refresh and the
+         *     single sign-on exchange.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -66,19 +74,23 @@ export interface paths {
         put?: never;
         /**
          * Renew the access token
-         * @description Refresh tokens are single-use — each call rotates it.
+         * @description Refresh tokens are single-use — each call rotates it. Read from the
+         *     body, else from the session cookie.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
                     "application/json": {
-                        refresh_token: string;
+                        refresh_token?: string;
                     };
                 };
             };
@@ -112,12 +124,17 @@ export interface paths {
         put?: never;
         /**
          * Log out
-         * @description Revokes the access token (persisted) and kills the session.
+         * @description Revokes the access token (persisted) and kills the session. With
+         *     `X-Dockyard-Session: cookie`, also the session of the cookie, even
+         *     when the access token has expired.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -272,7 +289,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -338,6 +358,212 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The CLI sign-in waiting under a code */
+        get: {
+            parameters: {
+                query: {
+                    code: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            user_code?: string;
+                            client?: string;
+                            ip?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                        };
+                    };
+                };
+                /** @description Unknown, expired or already answered */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start a CLI sign-in
+         * @description What `dockyard-cli login` calls: the short code is approved on the console's `/cli` page, by an account signed in there in any way, while the CLI polls with the long one. Codes last ten minutes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description The machine's name, shown for approval */
+                        client?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The codes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            device_code?: string;
+                            /** @example BCDF-GHJK */
+                            user_code?: string;
+                            /** @example /cli?code=BCDF-GHJK */
+                            verification_path?: string;
+                            expires_in?: number;
+                            /** @description Seconds between two polls */
+                            interval?: number;
+                        };
+                    };
+                };
+                /** @description Too many sign-ins are waiting */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/device/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or refuse a CLI sign-in */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        approve: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown, expired or already answered */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Poll a CLI sign-in */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        device_code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Approved: the session, given out once */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not answered yet */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Refused */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown or expired */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3336,7 +3562,13 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Part of an account, an address, or a repository[:tag]; a library also matches as its build tool names it (com.example:auth) */
+                    q?: string;
+                    /** @description Only what was refused or went wrong */
+                    failed?: boolean;
+                    /** @description Exact name */
                     repo?: string;
+                    /** @description Exact name */
                     actor?: string;
                     limit?: number;
                     offset?: number;
@@ -3380,7 +3612,8 @@ export interface paths {
         /**
          * Server-sent events feed of registry activity
          * @description SSE stream (`text/event-stream`). EventSource cannot set headers, so
-         *     the JWT may be passed as the `token` query parameter instead.
+         *     the JWT may be passed as the `token` query parameter instead. Prefer
+         *     the header: proxies write URLs to their logs.
          */
         get: {
             parameters: {
@@ -3572,7 +3805,7 @@ export interface components {
         AuthTokens: {
             /** @description JWT access token (15 min) */
             token?: string;
-            /** @description Single-use refresh token (30 days) */
+            /** @description Single-use refresh token (30 days); absent when set in the cookie */
             refresh_token?: string;
             role?: components["schemas"]["Role"];
             /** @example 900 */
@@ -4021,7 +4254,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+        SessionMode: "cookie";
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;

@@ -51,7 +51,7 @@ function PageContent({ route }: { route: Route }) {
   if (ADMIN_PAGES.includes(route.page) && !session.isAdmin) {
     return (
       <Page>
-        <EmptyState icon={Lock} title={t('shell.adminOnlyTitle')} description={t('shell.adminOnlyBody')}>
+        <EmptyState heading icon={Lock} title={t('shell.adminOnlyTitle')} description={t('shell.adminOnlyBody')}>
           <Button asChild variant="outline" size="sm">
             <Link to="/images">{t('shell.backToImages')}</Link>
           </Button>
@@ -88,7 +88,7 @@ function PageContent({ route }: { route: Route }) {
     default:
       return (
         <Page>
-          <EmptyState icon={SearchX} title={t('shell.notFoundTitle')} description={t('shell.notFoundBody')}>
+          <EmptyState heading icon={SearchX} title={t('shell.notFoundTitle')} description={t('shell.notFoundBody')}>
             <Button asChild variant="outline" size="sm">
               <Link to="/">{t('shell.backToOverview')}</Link>
             </Button>

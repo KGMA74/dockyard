@@ -6,7 +6,8 @@ export function clientKind(userAgent: string): 'cli' | 'browser' {
 /** "Mozilla/5.0 (…) Chrome/126…" → something a human can scan in a table. */
 export function describeClient(userAgent: string): string {
   if (!userAgent) return '—'
-  if (/dockyard-cli/i.test(userAgent)) return 'dockyard-cli'
+  const cli = /dockyard-cli(?: \(([^)]+)\))?/i.exec(userAgent)
+  if (cli) return cli[1] ? `dockyard-cli · ${cli[1]}` : 'dockyard-cli'
   if (/^docker\//i.test(userAgent)) return 'Docker'
   if (/curl\//i.test(userAgent)) return 'curl'
   const browser = /Edg\//.test(userAgent)

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import DeleteModal from '@/components/DeleteModal'
 import ImageDetailsPanel from '@/components/ImageDetailsPanel'
 import {
+  BreakableName,
   Checkbox,
   CopyButton,
   Digest,
@@ -185,7 +186,11 @@ export default function RepositoryPage({ repo }: { repo: string }) {
   return (
     <Page>
       <PageHeader
-        title={<span className="font-mono break-all">{repo}</span>}
+        title={
+          <span className="font-mono wrap-break-word">
+            <BreakableName>{repo}</BreakableName>
+          </span>
+        }
         description={
           tags.isSuccess && !missing ? (
             <span className="flex flex-wrap items-center gap-x-1.5">

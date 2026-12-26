@@ -50,7 +50,7 @@ func clientIPExtractor(trustedProxies []string) (echo.IPExtractor, error) {
 	return echo.ExtractIPFromXFFHeader(opts...), nil
 }
 
-// sensitiveQueryParams never reach the logs. The SSE feed authenticates with
+// sensitiveQueryParams never reach the logs. The SSE feed accepts
 // ?token=<JWT> (EventSource cannot set headers), and the request logger used
 // to print that URL verbatim — every log line of every open dashboard carried
 // a live admin token.
@@ -97,9 +97,18 @@ const contentSecurityPolicy = "default-src 'self'; " +
 	"font-src 'self' data:; " +
 	"connect-src 'self'; " +
 	"object-src 'none'; " +
-	"base-uri 'self'; " +
+	"base-uri 'none'; " +
 	"form-action 'self'; " +
-	"frame-ancestors 'none'"
+	"frame-ancestors 'none'; " +
+	// The console never builds HTML from text: the browser refuses it, should
+	// a dependency or a future change try to.
+	"require-trusted-types-for 'script'; " +
+	"trusted-types 'none'"
+
+// permissionsPolicy turns off the browser features the console never uses,
+// so an injected script cannot ask for them either.
+const permissionsPolicy = "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), " +
+	"magnetometer=(), microphone=(), midi=(), payment=(), usb=()"
 
 // securityHeaders hardens every non-registry response (UI, admin API,
 // health). Registry (/v2) traffic never reaches it: that is consumed by
@@ -111,8 +120,18 @@ func securityHeaders(next echo.HandlerFunc) echo.HandlerFunc {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
-		if c.Request().TLS != nil {
+		h.Set("Permissions-Policy", permissionsPolicy)
+		// Answers of the API hold tokens, secrets shown once and private
+		// names: neither the browser nor a proxy keeps a copy.
+		if strings.HasPrefix(c.Request().URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+			h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		}
+		// Served over HTTPS here or by the proxy in front. Browsers ignore
+		// both headers over plain HTTP.
+		if c.Request().TLS != nil || c.Request().Header.Get(echo.HeaderXForwardedProto) == "https" {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		}
 		return next(c)
 	}

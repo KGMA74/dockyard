@@ -4,6 +4,34 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
+## 0.11.3 - 2026-12-26
+
+### Added
+
+- `dockyard-cli login <address>` signs in through the browser: approve the code shown in the terminal, with a password or any single sign-on. `--no-browser` prints the address to open elsewhere, and `-u` with `--password-stdin` or `DOCKYARD_PASSWORD` stays for scripts.
+- Activity: one search over accounts, repositories, libraries and addresses, by part of the name, and a view of failures only. Both stay in the address of the page.
+- A vulnerability is accepted from the vulnerabilities page itself, its number already filled in.
+- The sign-in page says when a session has expired.
+
+### Security
+
+- The console's 30-day session moves to a cookie that scripts cannot read. Open sessions move to it by themselves.
+- The access token no longer appears in the address of the live event feed, where proxies wrote it to their logs.
+- Content-Security-Policy with Trusted Types, Permissions-Policy, and API answers that are never cached.
+- HSTS and Cross-Origin-Opener-Policy are also sent behind a proxy that terminates HTTPS (`X-Forwarded-Proto`). Browsers then refuse plain HTTP for that host name for a year, on every port.
+- Signing out ends the session even when the access token has already expired.
+
+### Fixed
+
+- On a phone: the account card hid the user name, and the activity, robot and session tables were cut off.
+- Requesting a scan showed up twice in the activity.
+- Two tabs renewing the session at the same moment could sign the account out.
+- Long names wrap after a separator instead of in the middle of a word, and the vulnerabilities page no longer hides the tag on a phone.
+
+### Changed
+
+- Less scrolling: finished setup steps take one line, empty sections are compact, and long session lists open on demand.
+
 ## 0.11.2 - 2026-12-26
 
 ### Added

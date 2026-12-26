@@ -4,23 +4,31 @@ import { subscribeToEvents, type RegistryEvent } from './api'
 // Two console tabs, simulated in one test environment: they share the Web
 // Lock manager and the BroadcastChannel bus, as tabs of one browser do.
 
-class FakeEventSource {
-  static instances: FakeEventSource[] = []
-  onopen: (() => void) | null = null
-  onmessage: ((e: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
+/** The server's side of one GET /events answer. */
+class FakeStream {
+  static instances: FakeStream[] = []
   closed = false
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
+  private controller!: ReadableStreamDefaultController<Uint8Array>
+  readonly body = new ReadableStream<Uint8Array>({ start: c => void (this.controller = c) })
+
+  constructor(
+    readonly url: string,
+    readonly init: RequestInit,
+  ) {
+    FakeStream.instances.push(this)
+    init.signal?.addEventListener('abort', () => {
+      this.closed = true
+      this.controller.error(new DOMException('aborted', 'AbortError'))
+    })
   }
-  close() {
-    this.closed = true
+  write(text: string) {
+    this.controller.enqueue(new TextEncoder().encode(text))
   }
   emit(event: RegistryEvent) {
-    this.onmessage?.({ data: JSON.stringify(event) })
+    this.write(`data: ${JSON.stringify(event)}\n\n`)
   }
   static open() {
-    return FakeEventSource.instances.filter(s => !s.closed)
+    return FakeStream.instances.filter(s => !s.closed)
   }
 }
 
@@ -79,15 +87,15 @@ function fakeLocks() {
   }
 }
 
-const flush = () => new Promise(r => setTimeout(r, 0))
+const flush = () => new Promise(r => setTimeout(r, 20))
 const push = (tag: string): RegistryEvent => ({ type: 'push', name: 'team/app', tag }) as RegistryEvent
 
 describe('subscribeToEvents shares one stream across tabs', () => {
   beforeEach(() => {
-    FakeEventSource.instances = []
+    FakeStream.instances = []
     FakeChannel.all = []
     localStorage.setItem('dockyard_token', 'header.payload.sig')
-    vi.stubGlobal('EventSource', FakeEventSource)
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => new Response(new FakeStream(url, init).body))
     vi.stubGlobal('BroadcastChannel', FakeChannel)
     Object.defineProperty(navigator, 'locks', { value: fakeLocks(), configurable: true })
   })
@@ -104,9 +112,8 @@ describe('subscribeToEvents shares one stream across tabs', () => {
     const stopB = subscribeToEvents(e => tabB.events.push(e.tag!), s => tabB.status.push(s))
     await flush()
 
-    expect(FakeEventSource.open()).toHaveLength(1)
-    const stream = FakeEventSource.open()[0]
-    stream.onopen?.()
+    expect(FakeStream.open()).toHaveLength(1)
+    const stream = FakeStream.open()[0]
     stream.emit(push('1.0'))
     await flush()
 
@@ -124,13 +131,13 @@ describe('subscribeToEvents shares one stream across tabs', () => {
     const stopA = subscribeToEvents(() => {})
     const stopB = subscribeToEvents(e => tabB.push(e.tag!))
     await flush()
-    const first = FakeEventSource.open()[0]
+    const first = FakeStream.open()[0]
 
     stopA() // the leading tab goes away
     await flush()
 
     expect(first.closed).toBe(true)
-    const open = FakeEventSource.open()
+    const open = FakeStream.open()
     expect(open).toHaveLength(1)
     expect(open[0]).not.toBe(first)
     open[0].emit(push('2.0'))
@@ -139,7 +146,7 @@ describe('subscribeToEvents shares one stream across tabs', () => {
 
     stopB()
     await flush()
-    expect(FakeEventSource.open()).toHaveLength(0)
+    expect(FakeStream.open()).toHaveLength(0)
   })
 
   it('a tab that leaves before getting the lock never opens a connection', async () => {
@@ -149,15 +156,31 @@ describe('subscribeToEvents shares one stream across tabs', () => {
     stopB()
     stopA()
     await flush()
-    expect(FakeEventSource.instances).toHaveLength(1)
+    expect(FakeStream.instances).toHaveLength(1)
   })
 
   it('falls back to one stream per tab without Web Locks', async () => {
     Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
     const stopA = subscribeToEvents(() => {})
     const stopB = subscribeToEvents(() => {})
-    expect(FakeEventSource.open()).toHaveLength(2)
+    expect(FakeStream.open()).toHaveLength(2)
     stopA()
     stopB()
+  })
+
+  it('keeps the token out of the URL and reads events cut anywhere', async () => {
+    const tags: string[] = []
+    const stop = subscribeToEvents(e => tags.push(e.tag!))
+    await flush()
+    const [stream] = FakeStream.open()
+    expect(stream.url).toBe('/api/admin/events')
+    expect(stream.init.headers).toMatchObject({ Authorization: 'Bearer header.payload.sig' })
+
+    stream.write(': ping\n\nda')
+    stream.write('ta: {"type":"push","name":"a","tag":"1"}\n')
+    stream.write('\ndata: not json\n\ndata: {"type":"push","name":"a","tag":"2"}\n\n')
+    await flush()
+    expect(tags).toEqual(['1', '2'])
+    stop()
   })
 })

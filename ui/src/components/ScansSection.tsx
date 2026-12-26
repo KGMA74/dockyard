@@ -30,7 +30,7 @@ export default function ScansSection() {
           ),
         }}
         isEmpty={data => data.scans.length === 0}
-        empty={<EmptyState icon={ShieldAlert} title={t('scans.emptyTitle')} description={t('scans.emptyBody')} />}
+        empty={<EmptyState compact icon={ShieldAlert} title={t('scans.emptyTitle')} description={t('scans.emptyBody')} />}
         skeletonRows={4}
       >
         {data => (
