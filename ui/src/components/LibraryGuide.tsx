@@ -6,7 +6,7 @@ import { Link } from '@/lib/router'
 import { useSession } from '@/lib/session'
 import { CodeBlock, Segmented } from './kit'
 
-const TOOLS: Tool[] = ['gradle', 'maven', 'npm', 'pypi', 'cargo', 'actions']
+const TOOLS: Tool[] = ['gradle', 'maven', 'npm', 'pypi', 'cargo', 'composer', 'go', 'actions']
 
 /** How to publish and install libraries with each build tool, as files to
  *  paste with this server's address and the team's own names filled in. */
@@ -56,7 +56,7 @@ export default function LibraryGuide() {
             <div className="min-w-0 space-y-2">
               <p className="pt-0.5 text-sm text-pretty">
                 {t(`guide.steps.${step.id}`)}{' '}
-                {(step.id.toLowerCase().endsWith('credentials') || step.id === 'secrets') && session.isAdmin && (
+                {(step.id.toLowerCase().endsWith('credentials') || step.id === 'composerAuth' || step.id === 'netrc' || step.id === 'secrets') && session.isAdmin && (
                   <Link to="/access" className="font-medium text-primary underline-offset-4 hover:underline">
                     {t('guide.createRobot')}
                   </Link>

@@ -1,9 +1,9 @@
 apiVersion: v2
 name: dockyard
-description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI and Cargo libraries, with a web console, access control and image vulnerability scanning
+description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI, Cargo, Composer and Go libraries, with a web console, access control and image vulnerability scanning
 type: application
-version: 0.11.1
-appVersion: "0.11.1"
+version: 0.11.2
+appVersion: "0.11.2"
 keywords:
   - docker
   - registry
@@ -13,6 +13,8 @@ keywords:
   - npm
   - pypi
   - cargo
+  - composer
+  - go
 home: https://github.com/kgma74/dockyard
 icon: https://raw.githubusercontent.com/KGMA74/dockyard/main/assets/brand/dockyard-app-icon.svg
 sources:
@@ -40,9 +42,13 @@ annotations:
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
     - kind: added
-      description: Python packages (twine, uv, pip) and Rust crates (Cargo) next to the Maven and npm libraries
+      description: PHP packages (Composer, Laravel) and Go modules next to the other libraries
     - kind: added
-      description: A cache of PyPI (libraries.cache.pypi) that never serves a public package under the name of a private one
+      description: dockyard-cli publishes Maven, npm and Python libraries, and lists, runs and exports scans
+    - kind: added
+      description: Robot accounts can be edited, and one without a secret can serve several GitHub repositories
+    - kind: fixed
+      description: Vulnerabilities by risk no longer list a moved tag twice, and multi-platform images have their real size
   artifacthub.io/images: |
     - name: dockyard
-      image: ghcr.io/kgma74/dockyard:0.11.1
+      image: ghcr.io/kgma74/dockyard:0.11.2

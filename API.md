@@ -1,6 +1,6 @@
 # API reference
 
-Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm, PyPI, Cargo), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
+Endpoint reference for the admin API, the registry APIs (Docker, Maven, npm, PyPI, Cargo, Composer, Go), `dockyard-cli`, and the Makefile targets. See the [README](./README.md) for setup and configuration.
 
 The machine-readable contract is [`api/openapi.yaml`](./api/openapi.yaml) (OpenAPI 3): request and response schemas for every admin endpoint. The console's TypeScript types are generated from it, and CI fails when they drift apart.
 
@@ -51,6 +51,7 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 | `GET` | `/api/admin/robots` | List robot accounts (admin) |
 | `POST` | `/api/admin/robots` | Create a robot `{name, description, role, repo_patterns, expires_in_days}` — registry-only credentials `robot+<name>`, secret returned once. With `identity: {issuer, audience, claims}` it has no secret and is opened by that issuer's tokens (admin) |
 | `POST` | `/api/admin/robots/:id/secret` | Rotate a robot's secret `{expires_in_days}` (admin) |
+| `PUT` | `/api/admin/robots/:id` | Edit a robot `{description, role, repo_patterns, expires_in_days?, identity?}`: name and secret stay. A claim of `identity` takes one value or a list, `{"repository": ["me/a", "me/b"]}` (admin) |
 | `DELETE` | `/api/admin/robots/:id` | Delete a robot; its registry tokens stop working at once (admin) |
 | `GET` | `/api/admin/sessions` | List all active sessions (admin) |
 | `DELETE` | `/api/admin/sessions/:id` | Revoke a session (admin) |
@@ -79,7 +80,7 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 
 ### Libraries
 
-Publishing and installing go through `/maven`, `/npm`, `/pypi` and `/cargo` with the build tools themselves: see [LIBRARIES.md](./LIBRARIES.md). `<repo>` is a library's repository, such as `pkg/maven/com/example/auth`.
+Publishing and installing go through `/maven`, `/npm`, `/pypi`, `/cargo`, `/composer` and `/go` with the build tools themselves: see [LIBRARIES.md](./LIBRARIES.md). `<repo>` is a library's repository, such as `pkg/maven/com/example/auth`.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -188,7 +189,18 @@ dockyard-cli users list / users delete <username>
 dockyard-cli sessions list / sessions revoke <id>
 dockyard-cli libraries list              # libraries of every format
 dockyard-cli libraries reindex           # rebuild their index from storage
+dockyard-cli libraries versions com.example:auth   # versions of one library (@team/auth, pypi:my-lib, cargo:my-lib, composer:my-team/my-lib, go:example.com/my-lib)
+dockyard-cli libraries publish build/publications/lib/pom-default.xml build/libs/auth-1.0.0*.jar
+dockyard-cli libraries publish team-auth-1.0.0.tgz --tag beta   # npm pack output
+dockyard-cli libraries publish dist/*    # Python wheels and sdists
+dockyard-cli libraries publish .         # PHP package or Go module: the last commit, at its git tag or --version
+dockyard-cli scans list com.example:auth           # scans of an image or a library
+dockyard-cli scans run team/app 1.4.0 --wait --fail-on high   # stops a pipeline on findings
+dockyard-cli scans show 42
+dockyard-cli scans report 42 --format pdf --lang fr            # json, csv or pdf
 ```
+
+`libraries publish` goes through `/maven`, `/npm`, `/pypi`, `/composer` and `/go` like the build tools, with the same Basic credentials: `DOCKYARD_USER` and `DOCKYARD_TOKEN` (or `--token-stdin`), and the server from `--server`, `DOCKYARD_SERVER` or the login. Crates are published with `cargo publish`. `scans` uses the login session and needs an admin account.
 
 `login` also reads the password from `DOCKYARD_PASSWORD` when `-p` is not given, which keeps it out of the shell history. Sessions refresh silently (single-use rotating refresh tokens), like the web UI.
 

@@ -8,7 +8,7 @@
 
 **[🇫🇷 Version française](./README.fr.md)**
 
-**Dockyard is a self-hosted artifact registry.** It stores, secures and serves what your teams build: Docker images and Java, JavaScript, Python and Rust libraries.
+**Dockyard is a self-hosted artifact registry.** It stores, secures and serves what your teams build: Docker images and Java, JavaScript, Python, PHP, Go and Rust libraries.
 
 It covers the whole path of an artifact, from the CI job that publishes it to the server that pulls it: who may publish and read, and who is told. Vulnerability scans cover images and the dependencies of libraries. Images also get signature checks, retention and replication. One set of accounts, one storage, one console, in a single Go binary with no database to install.
 
@@ -22,7 +22,7 @@ It covers the whole path of an artifact, from the CI job that publishes it to th
 | | |
 |---|---|
 | **Docker images** | The OCI registry API, checked by its official conformance suite: `docker push` and `pull` that resume when cut, multi-arch, tag comparison, layer browser, export and import |
-| **Libraries** | Private Maven, npm, PyPI and Cargo repositories for `gradle publish`, `mvn deploy`, `npm publish`, `twine upload` and `cargo publish`, with the same accounts and storage as the images, and a cache of Maven Central, npmjs and PyPI. [Guide](./LIBRARIES.md) |
+| **Libraries** | Private Maven, npm, PyPI, Cargo, Composer and Go repositories for `gradle publish`, `mvn deploy`, `npm publish`, `twine upload`, `cargo publish` and `dockyard-cli`, with the same accounts and storage as the images, and a cache of Maven Central, npmjs and PyPI. [Guide](./LIBRARIES.md) |
 | **Security** | Trivy scans of images and of libraries' dependencies, on demand or on push, reports in PDF, CSV or JSON, pulls blocked above a severity, cosign signatures required on push. The container never runs as root, and [releases are signed](./SECURITY.md) |
 | **Access** | Three roles limited to repository patterns, robot accounts for CI and agents, with an expiring secret or none at all (GitHub Actions and Thil Gate tokens), single sign-on with Thil Gate or any OpenID Connect provider, audit log |
 | **Upkeep** | Retention rules, garbage collection, quotas, immutable tags, database backups to S3, and nightly cleanup of outdated scans, each with a preview where something could be lost |
@@ -31,7 +31,7 @@ It covers the whole path of an artifact, from the CI job that publishes it to th
 
 Files are stored on the local disk or in any S3-compatible bucket. Dockyard can also sit in front of an existing registry, as a `proxy` or a pull-through `mirror`.
 
-### New: libraries, now with Python and Rust
+### New: libraries, now with Python, Rust, PHP and Go
 
 Dockyard now does for private libraries what people run Nexus for, without a second server. A published version never changes, reading always needs an account, and a [GitHub Action](./LIBRARIES.md#github-actions) publishes from any repository in one step.
 
@@ -44,7 +44,7 @@ Dockyard now does for private libraries what people run Nexus for, without a sec
 
 ![Dockyard architecture: Docker, Kubernetes, build tools, CI and people reach one port; the access layer checks every request; the registry engine serves images and libraries; files go to disk or S3, everything else to SQLite; events drive scans, webhooks, replicas and the console](./assets/architecture.svg)
 
-- **One rule for every door.** The repository that is authorized is computed by the same code as the one that is served, for `/v2`, `/maven`, `/npm`, `/pypi` and `/cargo` alike.
+- **One rule for every door.** The repository that is authorized is computed by the same code as the one that is served, for `/v2`, `/maven`, `/npm`, `/pypi`, `/cargo`, `/composer` and `/go` alike.
 - **One storage format.** A library version is an OCI manifest, like an image. Deduplication, S3, quotas and garbage collection work on both.
 - **One replica.** Accounts, scans, policies and the audit log live in SQLite on the volume, so Dockyard does not scale horizontally.
 
@@ -91,14 +91,14 @@ Turn the feature on with `PACKAGES_ENABLED=true` and `PACKAGES_PUBLIC_URL=https:
 dependencies { implementation("com.example:my-library:1.0.0") }
 ```
 
-The complete files for Gradle, Maven, npm, Python, Cargo and GitHub Actions are in **[LIBRARIES.md](./LIBRARIES.md)**, and in the console with your own address filled in.
+The complete files for Gradle, Maven, npm, Python, Cargo, Composer, Go and GitHub Actions are in **[LIBRARIES.md](./LIBRARIES.md)**, and in the console with your own address filled in.
 
 ## Documentation
 
 | | |
 |---|---|
 | [CONFIGURATION.md](./CONFIGURATION.md) | Every setting, by topic |
-| [LIBRARIES.md](./LIBRARIES.md) | Publish and install Maven, npm, Python and Rust libraries |
+| [LIBRARIES.md](./LIBRARIES.md) | Publish and install Maven, npm, Python, Rust, PHP and Go libraries |
 | [API.md](./API.md) | Admin API, registry API, `dockyard-cli`, Makefile |
 | [`api/openapi.yaml`](./api/openapi.yaml) | The admin API contract (OpenAPI 3) |
 | [Helm chart](./helm/dockyard/README.md), [Terraform](./terraform/README.md) | Deployment |

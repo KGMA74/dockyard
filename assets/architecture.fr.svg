@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" width="1440" height="850" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">Architecture de Dockyard</title>
-  <desc id="d">Docker, les pipelines de CI, les outils de build, Kubernetes et les personnes joignent Dockyard sur un seul port. Chaque requête passe par le contrôle d'accès : comptes, robots, SSO, rôles et motifs de dépôts. Le moteur sert ensuite les images sur /v2 et les librairies sur /maven, /npm, /pypi et /cargo. Les fichiers vont sur le disque local ou dans un bucket S3 ; les comptes, les scans, les politiques et le journal d'audit vont dans une base SQLite embarquée. Les événements déclenchent les scans Trivy, la réplication, les webhooks et la console en direct. Chaque nuit passent la rétention, le garbage collection et le nettoyage. Un registre amont est utilisé en modes proxy et mirror.</desc>
+  <desc id="d">Docker, les pipelines de CI, les outils de build, Kubernetes et les personnes joignent Dockyard sur un seul port. Chaque requête passe par le contrôle d'accès : comptes, robots, SSO, rôles et motifs de dépôts. Le moteur sert ensuite les images sur /v2 et les librairies sur /maven, /npm, /pypi, /cargo, /composer et /go. Les fichiers vont sur le disque local ou dans un bucket S3 ; les comptes, les scans, les politiques et le journal d'audit vont dans une base SQLite embarquée. Les événements déclenchent les scans Trivy, la réplication, les webhooks et la console en direct. Chaque nuit passent la rétention, le garbage collection et le nettoyage. Un registre amont est utilisé en modes proxy et mirror.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748B"/></marker>
     <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2563EB"/></marker>
@@ -27,7 +27,7 @@
   </defs>
   <rect width="1440" height="850" rx="18" fill="#F8FAFC"/>
   <text x="40" y="50" font-size="22" font-weight="700" fill="#0F172A">Dockyard</text>
-  <text x="40" y="73" class="s">Registre d'artefacts auto-hébergé : images Docker et librairies Maven, npm, PyPI et Cargo.</text>
+  <text x="40" y="73" class="s">Registre d'artefacts auto-hébergé : images Docker et librairies Maven, npm, PyPI, Cargo, Composer et Go.</text>
   <text x="860" y="50" class="s">Un push, pas à pas :</text>
   <text x="980" y="50" class="step">1 push<set attributeName="fill" to="#2563EB" begin="tA.begin" end="tA.end"/></text>
   <text x="1036" y="50" class="step">2 droits<set attributeName="fill" to="#2563EB" begin="tB.begin" end="tB.end"/></text>
@@ -69,7 +69,7 @@
   <rect x="312" y="185" width="166" height="22" rx="11" class="host"/><text x="395" y="200" class="ht" text-anchor="middle">/v2</text>
   <rect x="312" y="212" width="166" height="22" rx="11" class="host"/><text x="395" y="227" class="ht" text-anchor="middle">/v2/token</text>
   <rect x="312" y="341" width="166" height="22" rx="11" class="host"/><text x="395" y="356" class="ht" text-anchor="middle">/maven</text>
-  <rect x="312" y="368" width="166" height="22" rx="11" class="host"/><text x="395" y="383" class="ht" text-anchor="middle">/npm  /pypi  /cargo</text>
+  <rect x="312" y="368" width="166" height="22" rx="11" class="host"/><text x="395" y="383" class="ht" text-anchor="middle">/npm  /pypi  /go  …</text>
   <rect x="312" y="497" width="166" height="22" rx="11" class="host"/><text x="395" y="512" class="ht" text-anchor="middle">/api/admin</text>
   <rect x="312" y="524" width="166" height="22" rx="11" class="host"/><text x="395" y="539" class="ht" text-anchor="middle">/</text>
   <path d="M270 169 C 290 169, 290 190, 310 190" class="eb"/>
@@ -96,7 +96,7 @@
   <rect x="792" y="238" width="142" height="24" rx="12" class="pill"/><text x="863" y="254" class="pt" text-anchor="middle">images Docker (V2)</text>
   <rect x="940" y="238" width="142" height="24" rx="12" class="pill"/><text x="1011" y="254" class="pt" text-anchor="middle">multi-arch</text>
   <rect x="792" y="269" width="142" height="24" rx="12" class="new"/><text x="863" y="285" class="nt" text-anchor="middle">Maven, npm</text>
-  <rect x="940" y="269" width="142" height="24" rx="12" class="new"/><text x="1011" y="285" class="nt" text-anchor="middle">PyPI, Cargo</text>
+  <rect x="940" y="269" width="142" height="24" rx="12" class="new"/><text x="1011" y="285" class="nt" text-anchor="middle">PyPI, Cargo, PHP, Go</text>
   <rect x="792" y="300" width="142" height="24" rx="12" class="pill"/><text x="863" y="316" class="pt" text-anchor="middle">signatures cosign</text>
   <rect x="940" y="300" width="142" height="24" rx="12" class="pill"/><text x="1011" y="316" class="pt" text-anchor="middle">blocage au pull</text>
   <rect x="792" y="331" width="142" height="24" rx="12" class="pill"/><text x="863" y="347" class="pt" text-anchor="middle">quotas</text>

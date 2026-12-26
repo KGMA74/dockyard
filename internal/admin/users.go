@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"dockyard/internal/audit"
 	"dockyard/internal/auth"
 	"dockyard/internal/reference"
 	"dockyard/internal/store"
@@ -49,6 +50,7 @@ func (h *UsersHandler) Create(c echo.Context) error {
 	if msg := usernameProblem(body.Username); msg != "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
 	}
+	audit.SetTarget(c, body.Username)
 	if msg := patternsProblem(body.RepoPatterns); msg != "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
 	}

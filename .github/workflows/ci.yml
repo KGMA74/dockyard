@@ -214,7 +214,7 @@ jobs:
             curl -sf "$DOCKYARD_URL/api/admin/robots" -H "Authorization: Bearer $jwt" \
               -H 'Content-Type: application/json' -d "$1" | jq -r .secret
           }
-          push="$(robot '{"name":"ci-libraries","role":"pusher","repo_patterns":["pkg/maven/bf/kgmadev/*","pkg/npm/scoped/kgmadev/*","pkg/pypi/kgmadev-*","pkg/cargo/kgmadev-*"]}')"
+          push="$(robot '{"name":"ci-libraries","role":"pusher","repo_patterns":["pkg/maven/bf/kgmadev/*","pkg/npm/scoped/kgmadev/*","pkg/pypi/kgmadev-*","pkg/cargo/kgmadev-*","pkg/composer/kgmadev/*","pkg/go/example.com/kgmadev/*"]}')"
           read="$(robot '{"name":"read-libraries","role":"reader","repo_patterns":["pkg/*"]}')"
           echo "PUSH_TOKEN=$push" >> "$GITHUB_ENV"
           echo "READ_TOKEN=$read" >> "$GITHUB_ENV"
@@ -238,6 +238,15 @@ jobs:
       - name: Publish with Cargo
         uses: ./.github/actions/publish
         with: { format: cargo, path: scripts/libraries-e2e/cargo, username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+
+      - name: Build the CLI
+        run: go build -o "$RUNNER_TEMP/bin/dockyard-cli" ./cmd/dockyard-cli && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Publish a PHP package
+        uses: ./.github/actions/publish
+        with: { format: composer, version: 1.0.0, path: scripts/libraries-e2e/composer, url: "${{ env.DOCKYARD_URL }}", username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
+      - name: Publish a Go module
+        uses: ./.github/actions/publish
+        with: { format: go, version: v1.0.0, path: scripts/libraries-e2e/go, url: "${{ env.DOCKYARD_URL }}", username: robot+ci-libraries, token: "${{ env.PUSH_TOKEN }}" }
 
       - name: Install them with a read-only account
         env:

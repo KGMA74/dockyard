@@ -20,7 +20,11 @@ export default function StoragePage() {
   // Proxy mode: the upstream owns storage, so there is nothing to size or
   // collect from here (stats come back as -1).
   const proxied = stats.data !== undefined && stats.data.total_size_bytes < 0
-  const trend = insights.data?.history.slice(-14).map(sample => sample.total_size)
+  // Samples are taken every 6 hours: the curve ends on today's figure, the
+  // one the tile shows, not on the last sample.
+  const samples = insights.data?.history.slice(-13).map(sample => sample.total_size)
+  const current = stats.data?.total_size_bytes
+  const trend = samples && current !== undefined && current >= 0 ? [...samples, current] : samples
   const freeBytes = health.data?.storage?.free_bytes
 
   return (

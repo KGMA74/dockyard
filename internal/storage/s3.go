@@ -760,7 +760,7 @@ func (s *S3Backend) Stats() (StorageStats, error) {
 	if err != nil {
 		return StorageStats{}, err
 	}
-	stats.RepoCount = len(repos)
+	stats.RepoCount = len(ImageRepositories(repos)) // as LocalBackend: images only
 
 	return stats, nil
 }

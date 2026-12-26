@@ -359,6 +359,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	api.GET("/robots", rbh.List, auth.RequireAdmin)
 	api.POST("/robots", rbh.Create, auth.RequireAdmin)
 	api.POST("/robots/:id/secret", rbh.Rotate, auth.RequireAdmin)
+	api.PUT("/robots/:id", rbh.Update, auth.RequireAdmin)
 	api.DELETE("/robots/:id", rbh.Delete, auth.RequireAdmin)
 
 	// Session management — revoking kills the refresh token; outstanding

@@ -1,6 +1,6 @@
 # Dockyard
 
-A self-hosted artifact registry for Docker images and Maven, npm, PyPI and Cargo libraries, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
+A self-hosted artifact registry for Docker images and Maven, npm, PyPI, Cargo, Composer and Go libraries, with an embedded UI, S3-compatible storage, vulnerability scanning, and optional proxy or pull-through mirror modes in front of an existing registry.
 
 ## TL;DR
 
@@ -87,9 +87,9 @@ This does not delete the PVC created for local storage; remove it manually if yo
 | `oidc.defaultRole`         | Role for users in none of the groups (`reader`, `pusher`, `admin`, or `none` to refuse them) | `reader` |
 | `oidc.usernameClaim` / `oidc.groupsClaim` | Claims read for the username and the groups                        | `preferred_username` / `groups` |
 
-### Libraries (Maven, npm, PyPI, Cargo)
+### Libraries (Maven, npm, PyPI, Cargo, Composer, Go)
 
-Private repositories on `/maven`, `/npm`, `/pypi` and `/cargo`, next to the images: see the [guide](https://github.com/KGMA74/dockyard/blob/main/LIBRARIES.md). `registry.mode` must be `embedded`. Image names starting with `pkg/` become reserved.
+Private repositories on `/maven`, `/npm`, `/pypi`, `/cargo`, `/composer` and `/go`, next to the images: see the [guide](https://github.com/KGMA74/dockyard/blob/main/LIBRARIES.md). `registry.mode` must be `embedded`. Image names starting with `pkg/` become reserved.
 
 | Name                      | Description                                                                     | Value   |
 | ---------------------------- | ------------------------------------------------------------------------------- | --------- |

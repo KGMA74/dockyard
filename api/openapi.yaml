@@ -3,7 +3,7 @@ info:
   title: Dockyard Admin API
   description: |
     Administration API of Dockyard, a self-hosted artifact registry for
-    Docker images and libraries (Maven, npm, PyPI, Cargo).
+    Docker images and libraries (Maven, npm, PyPI, Cargo, Composer, Go).
 
     Authentication: obtain an access token (15 min) plus a rotating refresh
     token via `POST /api/admin/auth/login`, then send
@@ -334,6 +334,31 @@ paths:
   /api/admin/robots/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [users]
+      summary: Edit a robot account (admin only)
+      description: Its name and secret stay, so the pipelines using it keep working with the new rights. The identity of a robot that signs in with a secret cannot be set here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                description: { type: string, maxLength: 200 }
+                role: { type: string, enum: [pusher, reader] }
+                repo_patterns: { type: array, items: { type: string } }
+                expires_in_days: { type: integer, minimum: 0, maximum: 3650, description: "Absent: the expiry does not move. 0: never." }
+                identity: { $ref: "#/components/schemas/RobotIdentity" }
+      responses:
+        "200":
+          description: The robot as saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Robot" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { description: Robot not found }
     delete:
       tags: [users]
       summary: Delete a robot account (admin only)
@@ -802,12 +827,12 @@ paths:
   /api/admin/packages:
     get:
       tags: [libraries]
-      summary: List libraries (Maven, npm, PyPI, Cargo)
+      summary: List libraries (Maven, npm, PyPI, Cargo, Composer, Go)
       description: |
         Filtered to the repositories the account may read (`pkg/…`). Answers
         with `enabled: false` and no library when `PACKAGES_ENABLED` is off.
-        Libraries are published and installed on `/maven`, `/npm`, `/pypi` and
-        `/cargo` with the ecosystems' own tools, not through this API.
+        Libraries are published and installed on `/maven`, `/npm`, `/pypi`,
+        `/cargo`, `/composer` and `/go` with the ecosystems' own tools, not through this API.
       responses:
         "200":
           description: Libraries
@@ -853,7 +878,7 @@ paths:
                 type: object
                 required: [format, name, repo, versions]
                 properties:
-                  format: { type: string, enum: [maven, npm, pypi, cargo] }
+                  format: { type: string, enum: [maven, npm, pypi, cargo, composer, go] }
                   name: { type: string }
                   repo: { type: string }
                   versions:
@@ -1809,8 +1834,11 @@ components:
         audience: { type: string, description: "The aud the token must be made for" }
         claims:
           type: object
-          description: Claims the token must carry, all of them. A value may use * but not start with it.
-          additionalProperties: { type: string }
+          description: Claims the token must carry, all of them. A claim takes one value or a list of which one must match (a robot for several repositories). A value may use * but not start with it.
+          additionalProperties:
+            oneOf:
+              - { type: string }
+              - { type: array, items: { type: string }, minItems: 1, maxItems: 20 }
 
     RobotWithSecret:
       allOf:
@@ -2006,7 +2034,7 @@ components:
       type: object
       required: [format, name, repo, latest, versions, size_bytes, updated_at]
       properties:
-        format: { type: string, enum: [maven, npm, pypi, cargo] }
+        format: { type: string, enum: [maven, npm, pypi, cargo, composer, go] }
         name: { type: string, example: "bf.kgmadev:thil-starter" }
         repo: { type: string, example: "pkg/maven/bf/kgmadev/thil-starter" }
         latest: { type: string }

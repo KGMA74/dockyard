@@ -26,7 +26,9 @@ import (
 //   - npm: a published package.json holds ranges ("^4.17.0"), and what gets
 //     installed depends on the day. The lowest version each range accepts is
 //     checked: if it is vulnerable, the package lets its users keep it.
-//   - PyPI and Cargo: the same, from the requirements sent when publishing.
+//   - PyPI, Cargo and Composer: the same, from the requirements sent when
+//     publishing.
+//   - Go: go.mod names exact versions, those of the indirect ones included.
 
 // LibraryManifest returns a library version's dependency document: the POM
 // for Maven, package.json for npm, else what packages.DependencyDocument says.
@@ -59,6 +61,10 @@ func (d *Dispatcher) scanLibrary(ctx context.Context, repo, version string) (rep
 		file, lock = "requirements.txt", pypiLock
 	case reference.FormatCargo:
 		file, lock = "Cargo.lock", cargoLock
+	case reference.FormatComposer:
+		file, lock = "composer.lock", composerLock
+	case reference.FormatGo:
+		file, lock = "go.mod", goModFile
 	}
 	if lock != nil {
 		offline = true // nothing to look up

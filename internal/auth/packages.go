@@ -39,11 +39,11 @@ func (m *Manager) PackageMiddleware(next http.Handler) http.Handler {
 			action = ActionPull
 		}
 		if !Authorize(p, action, path.Repo) {
-			// pip and uv ask every index they know for every package. What is
-			// not here must read as absent, or they stop; what is here but
-			// closed must not, or they would take the public package of that
-			// name instead.
-			if path.Route == reference.PypiProject && action == ActionPull {
+			// pip, uv, Composer and Go ask every index they know for every
+			// package. What is not here must read as absent, or they stop;
+			// what is here but closed must not, or they would take the public
+			// package of that name instead.
+			if asksEverywhere[path.Format] && action == ActionPull {
 				if here, err := m.users.HasPackage(string(path.Format), path.Name); err == nil && !here {
 					WritePackageError(w, http.StatusNotFound, "not found")
 					return
@@ -55,6 +55,10 @@ func (m *Manager) PackageMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, WithPrincipal(r, p))
 	})
+}
+
+var asksEverywhere = map[reference.PackageFormat]bool{
+	reference.FormatPypi: true, reference.FormatComposer: true, reference.FormatGo: true,
 }
 
 // AccountMiddleware lets any account in, whatever its repository patterns:

@@ -44,6 +44,14 @@ func (r *Recorder) Record(actor, action, repo, tag, ip, result, details string) 
 	})
 }
 
+// targetKey holds what a handler names as the target of its action.
+const targetKey = "audit.target"
+
+// SetTarget names what an admin request acted on when the URL does not say
+// it: the robot created from a JSON body, the robot behind an id. The
+// middleware records it as the entry's details.
+func SetTarget(c echo.Context, target string) { c.Set(targetKey, target) }
+
 // AdminMiddleware audits every mutating /api/admin request (POST/PUT/DELETE)
 // after it ran, with the actor from the JWT principal and the resulting
 // status. Reads are not recorded.
@@ -64,6 +72,10 @@ func (r *Recorder) AdminMiddleware() echo.MiddlewareFunc {
 			if p, ok := auth.CurrentPrincipal(c); ok {
 				actor = p.Username
 			}
+			details := c.QueryParam("digest")
+			if target, ok := c.Get(targetKey).(string); ok && details == "" {
+				details = target
+			}
 			r.Record(
 				actor,
 				method+" "+c.Request().URL.Path,
@@ -71,7 +83,7 @@ func (r *Recorder) AdminMiddleware() echo.MiddlewareFunc {
 				"",
 				c.RealIP(),
 				strconv.Itoa(c.Response().Status),
-				c.QueryParam("digest"),
+				details,
 			)
 			return err
 		}

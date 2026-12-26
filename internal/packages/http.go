@@ -18,7 +18,7 @@ type Audit interface {
 	ClientIP(r *http.Request) string
 }
 
-// Handler serves /maven, /npm, /pypi and /cargo. It must sit behind
+// Handler serves /maven, /npm, /pypi, /cargo, /composer and /go. It must sit behind
 // auth.Manager.PackageMiddleware.
 type Handler struct {
 	svc       *Service
@@ -92,6 +92,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = h.cargoYank(w, path, true)
 	case path.Route == reference.CargoUnyank && put:
 		err = h.cargoYank(w, path, false)
+	case path.Route == reference.ComposerRoot && read:
+		h.composerRoot(w)
+	case path.Route == reference.ComposerPackage && read:
+		err = h.composerPackage(w, path)
+	case path.Route == reference.ComposerFile && read:
+		err = h.serveFile(w, r, path)
+	case path.Route == reference.ComposerFile && put:
+		err = h.composerPublish(w, r, path)
+	case path.Route == reference.GoList && read, path.Route == reference.GoLatest && read,
+		path.Route == reference.GoInfo && read, path.Route == reference.GoMod && read:
+		err = h.goDocument(w, path)
+	case path.Route == reference.GoZip && read:
+		err = h.goZip(w, r, path)
+	case path.Route == reference.GoZip && put:
+		err = h.goPublish(w, r, path)
 	default:
 		auth.WritePackageError(w, http.StatusMethodNotAllowed,
 			"not supported: versions are deleted from the Dockyard console")

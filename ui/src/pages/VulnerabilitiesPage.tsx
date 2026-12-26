@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { VulnCVE, VulnImage } from '@/api'
-import { repoLabel } from '@/lib/libraries'
+import { libraryFormat, repoLabel } from '@/lib/libraries'
 import { useVulnerabilityOverview } from '@/lib/queries'
 import { Link, repoHref } from '@/lib/router'
 import {
@@ -199,16 +199,21 @@ export default function VulnerabilitiesPage() {
                 {visibleImages.map(image => (
                   <TableRow key={image.scan_id}>
                     <TableCell className="max-w-0 px-4 sm:max-w-80">
-                      <Link
-                        to={repoHref(
-                          image.name,
-                          image.reference.startsWith('sha256:') ? undefined : image.reference,
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Link
+                          to={repoHref(
+                            image.name,
+                            image.reference.startsWith('sha256:') ? undefined : image.reference,
+                          )}
+                          className="block truncate font-mono text-[13px] hover:underline"
+                          title={imageRef(image)}
+                        >
+                          {imageRef(image)}
+                        </Link>
+                        {libraryFormat(image.name) && (
+                          <StatusBadge>{t(`guide.tools.${libraryFormat(image.name)}`)}</StatusBadge>
                         )}
-                        className="block truncate font-mono text-[13px] hover:underline"
-                        title={imageRef(image)}
-                      >
-                        {imageRef(image)}
-                      </Link>
+                      </span>
                     </TableCell>
                     <TableCell>
                       <CompactScan
