@@ -424,7 +424,7 @@ func jsonDecode(r io.Reader, out any) error {
 }
 
 func librariesCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "Publish and list libraries (Maven, npm, PyPI, Cargo), rebuild their index"}
+	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "Publish and list libraries (Maven, npm, PyPI, Cargo, Composer, Go), rebuild their index"}
 	cmd.AddCommand(
 		publishCmd(),
 		libraryVersionsCmd(),
@@ -486,7 +486,7 @@ func librariesCmd() *cobra.Command {
 func libraryVersionsCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "versions <library>",
-		Short: "List a library's versions: com.example:auth, @team/auth, pypi:my-lib, cargo:my-lib",
+		Short: "List a library's versions: com.example:auth, @team/auth, pypi:my-lib, cargo:my-lib, composer:my-team/my-lib, go:example.com/my-lib",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			c, err := client()

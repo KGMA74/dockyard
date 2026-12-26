@@ -155,6 +155,10 @@ func PathClass(p string) string {
 		return "/pypi/{path}"
 	case strings.HasPrefix(p, "/cargo/"):
 		return "/cargo/{path}"
+	case strings.HasPrefix(p, "/composer/"):
+		return "/composer/{path}"
+	case strings.HasPrefix(p, "/go/"):
+		return "/go/{path}"
 	case strings.HasPrefix(p, "/api/admin/users/"):
 		return "/api/admin/users/{username}"
 	case strings.HasPrefix(p, "/api/admin/sessions/"):

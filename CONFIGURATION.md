@@ -61,7 +61,7 @@ Embedded mode only. The [libraries guide](./LIBRARIES.md) covers publishing and 
 
 | Variable | Default | |
 |---|---|---|
-| `PACKAGES_ENABLED` | `false` | Serves `/maven`, `/npm`, `/pypi` and `/cargo` |
+| `PACKAGES_ENABLED` | `false` | Serves `/maven`, `/npm`, `/pypi`, `/cargo`, `/composer` and `/go` |
 | `PACKAGES_PUBLIC_URL` | *required when enabled* | Address build tools use, with no path: `https://registry.example.com` |
 | `PACKAGES_MAX_UPLOAD_MB` | `100` | Largest file. An npm publication is held in memory whole |
 | `PACKAGES_MAVEN_UPSTREAM` | | Public Maven registry to cache at `/cache/maven`, e.g. `https://repo.maven.apache.org/maven2` |

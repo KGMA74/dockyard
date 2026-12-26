@@ -133,7 +133,7 @@
   "login": {
     "subtitle": "Artifact registry",
     "heroTitle": "What your teams build, on your own server",
-    "heroDescription": "Store and share Docker images and Java, JavaScript, Python and Rust libraries in one place.",
+    "heroDescription": "Store and share Docker images and Java, JavaScript, Python, PHP, Go and Rust libraries in one place.",
     "fact1": "docker push, gradle publish, npm publish, twine upload, cargo publish: the tools you already use",
     "fact2": "one set of accounts and access rules for everything you publish",
     "fact3": "image scanning, signatures, retention and replication built in",
@@ -980,7 +980,7 @@
       "gc_grace_period": "GC grace period",
       "metrics": "Prometheus metrics (/metrics)",
       "tracing": "OpenTelemetry tracing",
-      "libraries": "Libraries (Maven, npm, Python, Rust)",
+      "libraries": "Libraries (Maven, npm, Python, Rust, PHP, Go)",
       "libraries_url": "Address for build tools",
       "libraries_max_upload": "Largest library file",
       "scan_retention": "Old scans kept for"
@@ -1080,7 +1080,7 @@
   },
   "libraries": {
     "title": "Libraries",
-    "description": "Private Java, JavaScript, Python and Rust packages, stored next to your images and covered by the same accounts and rights.",
+    "description": "Private Java, JavaScript, Python, PHP, Go and Rust packages, stored next to your images and covered by the same accounts and rights.",
     "filter": "Filter libraries…",
     "format": "Format",
     "format_all": "All",
@@ -1088,6 +1088,8 @@
     "format_npm": "npm",
     "format_pypi": "Python",
     "format_cargo": "Rust",
+    "format_composer": "PHP",
+    "format_go": "Go",
     "library": "Library",
     "latest": "Latest",
     "versions": "Versions",
@@ -1098,7 +1100,7 @@
     "noMatch": "No library matches these filters",
     "offTitle": "Libraries are off",
     "offBody": "Ask an administrator to turn them on.",
-    "offBodyAdmin": "Dockyard can host your Maven, npm, Python and Rust packages too. Set these variables on the server, then restart it. Image names starting with pkg/ become reserved."
+    "offBodyAdmin": "Dockyard can host your Maven, npm, Python, Rust, PHP and Go packages too. Set these variables on the server, then restart it. Image names starting with pkg/ become reserved."
   },
   "library": {
     "install": "Add it to a project",
@@ -1122,6 +1124,8 @@
     "scanBody_maven": "Scanning checks the dependencies declared in the POM, and those they bring along.",
     "scanBody_npm": "Scanning checks the lowest version each declared dependency accepts.",
     "scanBody_pypi": "Scanning checks the lowest version each requirement accepts, extras aside.",
+    "scanBody_composer": "Scanning checks the lowest version each requirement accepts, require-dev aside.",
+    "scanBody_go": "Scanning checks the versions named in go.mod.",
     "scanBody_cargo": "Scanning checks the lowest version each declared dependency accepts, test-only ones aside.",
     "yanked": "Yanked",
     "yankedBody": "Withdrawn with cargo yank: new projects no longer get it, those that already use it still do.",
@@ -1147,6 +1151,8 @@
       "pip": "pip",
       "uv": "uv",
       "cargo": "Cargo",
+      "composer": "Composer",
+      "go": "Go",
       "actions": "GitHub Actions"
     },
     "steps": {
@@ -1155,6 +1161,12 @@
       "pypiCredentials": "Give twine the address and the credentials. With uv publish, the variables are UV_PUBLISH_URL, UV_PUBLISH_USERNAME and UV_PUBLISH_PASSWORD.",
       "pipCredentials": "Give pip and uv the credentials: they read this file, which must stay on your machine.",
       "cargoCredentials": "Give your shell the credentials. Cargo wants them joined and encoded in base64.",
+      "cliCredentials": "PHP and Go have no publish command: dockyard-cli does it. Install it from the releases page, then give it the address and the credentials.",
+      "cliPublish": "Tag the commit, then publish it from the project's directory. Files that are not committed are left out.",
+      "composerAuth": "Give Composer the credentials. They go to a file of your account, not of the project.",
+      "composerRepository": "Declare the repository in composer.json. Composer looks here first, then on Packagist for what is not here.",
+      "netrc": "Give Go the credentials: it reads this file, which must stay on your machine, and only sends them over HTTPS.",
+      "goProxy": "Have Go look here first, and keep your modules out of the public checksum database: put their path instead of example.com. GOPRIVATE must not cover them, or Go would skip this server.",
       "cargoRegistry": "Name the registry. This file holds no secret: commit it.",
       "pipNoCache": "Point pip at this server. It only serves your own packages: for those of PyPI, an administrator must turn its cache on. Do not add PyPI as a second index, or pip would take a public package of the same name.",
       "uv": "With uv, instead of the two previous steps: uv looks here first, and only goes elsewhere for what is not here. Install with uv sync.",

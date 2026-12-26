@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -71,4 +73,41 @@ func cargoLock(entry []byte) ([]byte, error) {
 		fmt.Fprintf(&out, "\n[[package]]\nname = %q\nversion = %q\n", name, version)
 	}
 	return out.Bytes(), nil
+}
+
+// composerLock writes the requirements of a PHP package as the lockfile
+// trivy reads, at the lowest version each accepts. PHP itself and its
+// extensions are not packages; require-dev is not installed.
+func composerLock(composerJSON []byte) ([]byte, error) {
+	var meta struct {
+		Require map[string]string `json:"require"`
+	}
+	if err := json.Unmarshal(composerJSON, &meta); err != nil {
+		return nil, fmt.Errorf("scan: composer.json: %w", err)
+	}
+	type locked struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	packages := []locked{}
+	for _, name := range slices.Sorted(maps.Keys(meta.Require)) {
+		// "^8.0|^9.0" accepts either; a comma means and.
+		spec, _, _ := strings.Cut(meta.Require[name], "|")
+		version := lowestVersion(strings.ReplaceAll(spec, ",", " "))
+		if strings.Contains(name, "/") && version != "" {
+			packages = append(packages, locked{name, version})
+		}
+	}
+	return json.Marshal(map[string]any{"packages": packages, "packages-dev": []locked{}})
+}
+
+// goModFile returns the go.mod kept with a module.
+func goModFile(metadata []byte) ([]byte, error) {
+	var meta struct {
+		Mod string `json:"mod"`
+	}
+	if err := json.Unmarshal(metadata, &meta); err != nil {
+		return nil, fmt.Errorf("scan: module description: %w", err)
+	}
+	return []byte(meta.Mod), nil
 }

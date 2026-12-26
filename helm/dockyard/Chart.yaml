@@ -1,6 +1,6 @@
 apiVersion: v2
 name: dockyard
-description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI and Cargo libraries, with a web console, access control and image vulnerability scanning
+description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI, Cargo, Composer and Go libraries, with a web console, access control and image vulnerability scanning
 type: application
 version: 0.11.2
 appVersion: "0.11.2"
@@ -13,6 +13,8 @@ keywords:
   - npm
   - pypi
   - cargo
+  - composer
+  - go
 home: https://github.com/kgma74/dockyard
 icon: https://raw.githubusercontent.com/KGMA74/dockyard/main/assets/brand/dockyard-app-icon.svg
 sources:
@@ -39,6 +41,8 @@ annotations:
   # tag being released (a hand-written changelog). Otherwise the workflow
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
+    - kind: added
+      description: PHP packages (Composer, Laravel) and Go modules next to the other libraries
     - kind: added
       description: dockyard-cli publishes Maven, npm and Python libraries, and lists, runs and exports scans
     - kind: added

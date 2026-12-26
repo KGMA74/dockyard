@@ -1,8 +1,8 @@
 // Everything the console knows about library names and build tool snippets.
 // Pure functions: the guides, the library page and their tests share them.
 
-export type LibraryFormat = 'maven' | 'npm' | 'pypi' | 'cargo'
-export const FORMATS: LibraryFormat[] = ['maven', 'npm', 'pypi', 'cargo']
+export type LibraryFormat = 'maven' | 'npm' | 'pypi' | 'cargo' | 'composer' | 'go'
+export const FORMATS: LibraryFormat[] = ['maven', 'npm', 'pypi', 'cargo', 'composer', 'go']
 
 /** What people call the library stored in `repo`; null for an image.
  *  Mirrors reference.PackageFromRepo on the server. */
@@ -10,7 +10,9 @@ export function libraryName(repo: string): string | null {
   const [root, format, ...rest] = repo.split('/')
   if (root !== 'pkg') return null
   if ((format === 'pypi' || format === 'cargo') && rest.length === 1 && rest[0]) return rest[0]
+  if (format === 'go' && rest[0]?.includes('.')) return rest.join('/') // in lowercase: the list has the exact path
   if (rest.length < 2) return null
+  if (format === 'composer' && rest.length === 2) return rest.join('/')
   if (format === 'maven') return `${rest.slice(0, -1).join('.')}:${rest[rest.length - 1]}`
   if (format === 'npm' && rest[0] === 'plain' && rest.length === 2) return rest[1]
   if (format === 'npm' && rest[0] === 'scoped' && rest.length === 3) return `@${rest[1]}/${rest[2]}`
@@ -35,12 +37,12 @@ export function isPrerelease(format: LibraryFormat, version: string): boolean {
   return format === 'pypi' ? /\d(a|b|rc)\d|\.dev\d/.test(version) : version.includes('-')
 }
 
-export type Tool = 'gradle' | 'maven' | 'npm' | 'pypi' | 'cargo' | 'actions'
+export type Tool = 'gradle' | 'maven' | 'npm' | 'pypi' | 'cargo' | 'composer' | 'go' | 'actions'
 export type Direction = 'publish' | 'install'
 
 /** One step of a guide: `id` names its sentence in the translations. */
 export interface Step {
-  id: 'credentials' | 'npmCredentials' | 'pypiCredentials' | 'pipCredentials' | 'cargoCredentials' | 'cargoRegistry' | 'pipNoCache' | 'uv' | 'configure' | 'settings' | 'run' | 'dependency' | 'secrets' | 'workflow'
+  id: 'credentials' | 'npmCredentials' | 'pypiCredentials' | 'pipCredentials' | 'cargoCredentials' | 'cargoRegistry' | 'cliCredentials' | 'cliPublish' | 'composerRepository' | 'composerAuth' | 'netrc' | 'goProxy' | 'pipNoCache' | 'uv' | 'configure' | 'settings' | 'run' | 'dependency' | 'secrets' | 'workflow'
   file?: string
   code: string
   /** A command to run, as opposed to a file to edit. */
@@ -80,6 +82,14 @@ const MAVEN_SETTINGS = `<settings>
     </server>
   </servers>
 </settings>`
+
+/** PHP and Go have no publish command: the CLI sends the commit. */
+function publishSource(url: string): Step[] {
+  return [
+    { id: 'cliCredentials', code: `export DOCKYARD_SERVER=${url}\n${EXPORTS}`, shell: true },
+    { id: 'cliPublish', code: 'git tag v1.0.0\ndockyard-cli libraries publish .', shell: true },
+  ]
+}
 
 /** Gradle refuses plain HTTP unless told otherwise. */
 function insecure(url: string, indent: string): string {
@@ -266,6 +276,34 @@ credential-provider = "cargo:token"`,
           shell: true,
         },
       ]
+    case 'composer':
+      return direction === 'publish'
+        ? publishSource(url)
+        : [
+            {
+              id: 'composerAuth',
+              code: `composer config --global http-basic.${new URL(url).host} 'robot+<name>' '<secret>'`,
+              shell: true,
+            },
+            {
+              id: 'composerRepository',
+              code: `composer config repositories.dockyard composer ${url}/composer${url.startsWith('http://') ? '\ncomposer config secure-http false' : ''}`,
+              shell: true,
+            },
+            { id: 'run', code: 'composer require my-team/my-library', shell: true },
+          ]
+    case 'go':
+      return direction === 'publish'
+        ? publishSource(url)
+        : [
+            { id: 'netrc', file: '~/.netrc', code: `machine ${new URL(url).host}\nlogin robot+<name>\npassword <secret>` },
+            {
+              id: 'goProxy',
+              code: `go env -w GOPROXY=${url}/go,https://proxy.golang.org,direct\ngo env -w GONOSUMDB='example.com/*'`,
+              shell: true,
+            },
+            { id: 'run', code: 'go get example.com/my-library@latest', shell: true },
+          ]
     case 'actions':
       return direction === 'publish'
         ? [
@@ -287,7 +325,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: KGMA74/dockyard/.github/actions/publish@main
         with:
-          format: gradle   # or maven, npm, pypi, cargo
+          format: gradle   # or maven, npm, pypi, cargo, composer, go
           username: \${{ secrets.DOCKYARD_USER }}
           token: \${{ secrets.DOCKYARD_TOKEN }}`,
             },
@@ -306,7 +344,7 @@ jobs:
   }
 }
 
-export type InstallTool = 'gradle' | 'maven' | 'npm' | 'pnpm' | 'yarn' | 'pip' | 'uv' | 'cargo'
+export type InstallTool = 'gradle' | 'maven' | 'npm' | 'pnpm' | 'yarn' | 'pip' | 'uv' | 'cargo' | 'composer' | 'go'
 
 export function installTools(format: LibraryFormat): InstallTool[] {
   switch (format) {
@@ -318,6 +356,10 @@ export function installTools(format: LibraryFormat): InstallTool[] {
       return ['pip', 'uv']
     case 'cargo':
       return ['cargo']
+    case 'composer':
+      return ['composer']
+    case 'go':
+      return ['go']
   }
 }
 
@@ -335,6 +377,8 @@ export function installSnippet(tool: InstallTool, name: string, version: string)
   if (tool === 'pip') return `${name}==${version}`
   if (tool === 'uv') return `uv add ${name}==${version}`
   if (tool === 'cargo') return `cargo add ${name}@${version} --registry dockyard`
+  if (tool === 'composer') return `composer require ${name}:${version}`
+  if (tool === 'go') return `go get ${name}@${version}`
   return `${tool} ${tool === 'npm' ? 'install' : 'add'} ${name}@${version}`
 }
 

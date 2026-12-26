@@ -1,9 +1,9 @@
 name: Publish a library to Dockyard
-description: Runs the project's own publish command (Gradle, Maven, npm, Python or Cargo) with a Dockyard robot account.
+description: Runs the project's own publish command (Gradle, Maven, npm, Python, Cargo) or dockyard-cli (PHP, Go), with a Dockyard robot account.
 
 inputs:
   format:
-    description: gradle, maven, npm, pypi or cargo
+    description: gradle, maven, npm, pypi, cargo, composer or go
     required: true
   username:
     description: Robot account, e.g. robot+ci-libraries
@@ -15,7 +15,10 @@ inputs:
     description: Without a token, the audience set on the robot (the registry's address)
     default: ""
   url:
-    description: "pypi only: the registry's address, e.g. https://registry.example.com. The other tools read it from the project."
+    description: "pypi, composer and go: the registry's address, e.g. https://registry.example.com. The other tools read it from the project."
+    default: ""
+  version:
+    description: "composer and go: the version. Empty = the git tag."
     default: ""
   path:
     description: Project directory
@@ -38,6 +41,7 @@ runs:
         DOCKYARD_TOKEN: ${{ inputs.token }}
         AUDIENCE: ${{ inputs.audience }}
         REGISTRY_URL: ${{ inputs.url }}
+        VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
         if [ -z "$DOCKYARD_TOKEN" ]; then
@@ -96,8 +100,32 @@ runs:
             echo "::add-mask::$basic"
             CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $basic" cargo publish --registry dockyard
             ;;
+          composer|go)
+            if [ -z "$REGISTRY_URL" ]; then
+              echo "::error::$FORMAT needs the input url: the registry's address"
+              exit 1
+            fi
+            if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE:-}" = tag ]; then VERSION="$GITHUB_REF_NAME"; fi
+            if ! command -v dockyard-cli > /dev/null; then
+              case "$(uname -m)" in aarch64 | arm64) arch=arm64 ;; *) arch=amd64 ;; esac
+              file="dockyard-cli-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch"
+              tools="$RUNNER_TEMP/dockyard-cli" && mkdir -p "$tools"
+              for name in "$file" checksums.txt; do
+                curl -sSfL -o "$tools/$name" "https://github.com/KGMA74/dockyard/releases/latest/download/$name"
+              done
+              want="$(awk -v file="$file" '$2 == file { print $1 }' "$tools/checksums.txt")"
+              got="$( (sha256sum "$tools/$file" 2> /dev/null || shasum -a 256 "$tools/$file") | cut -d' ' -f1)"
+              if [ -z "$want" ] || [ "$want" != "$got" ]; then
+                echo "::error::dockyard-cli does not match its checksum"
+                exit 1
+              fi
+              chmod +x "$tools/$file" && mv "$tools/$file" "$tools/dockyard-cli"
+              export PATH="$tools:$PATH"
+            fi
+            DOCKYARD_SERVER="$REGISTRY_URL" dockyard-cli libraries publish . --version "$VERSION"
+            ;;
           *)
-            echo "::error::unknown format: $FORMAT (gradle, maven, npm, pypi or cargo)"
+            echo "::error::unknown format: $FORMAT (gradle, maven, npm, pypi, cargo, composer or go)"
             exit 1
             ;;
         esac

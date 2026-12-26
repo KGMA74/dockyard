@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Libraries (Maven, npm, PyPI, Cargo) are stored as OCI manifests in repositories under
+// Libraries (Maven, npm, PyPI, Cargo, Composer, Go) are stored as OCI manifests in repositories under
 // "pkg/", one repository per library and one tag per version. That namespace
 // is reserved: images cannot be pushed there, and the image views, retention
 // and /v2 leave it alone.
@@ -16,10 +16,12 @@ import (
 type PackageFormat string
 
 const (
-	FormatMaven PackageFormat = "maven"
-	FormatNpm   PackageFormat = "npm"
-	FormatPypi  PackageFormat = "pypi"
-	FormatCargo PackageFormat = "cargo"
+	FormatMaven    PackageFormat = "maven"
+	FormatNpm      PackageFormat = "npm"
+	FormatPypi     PackageFormat = "pypi"
+	FormatCargo    PackageFormat = "cargo"
+	FormatComposer PackageFormat = "composer"
+	FormatGo       PackageFormat = "go"
 )
 
 // ReservedNamespace is the first path component of every library repository.
@@ -34,7 +36,7 @@ func IsReserved(name string) bool {
 // than IsReserved: it also holds when the feature is off, without hiding an
 // image somebody named pkg/something before the namespace was reserved.
 func IsPackageRepo(name string) bool {
-	for _, format := range []PackageFormat{FormatMaven, FormatNpm, FormatPypi, FormatCargo} {
+	for _, format := range []PackageFormat{FormatMaven, FormatNpm, FormatPypi, FormatCargo, FormatComposer, FormatGo} {
 		if strings.HasPrefix(name, ReservedNamespace+"/"+string(format)+"/") {
 			return true
 		}
@@ -66,6 +68,14 @@ const (
 	CargoYank                       // DELETE api/v1/crates/<crate>/<version>/yank
 	CargoSearch                     // GET api/v1/crates?q=
 	CargoUnyank                     // PUT api/v1/crates/<crate>/<version>/unyank
+	ComposerRoot                    // packages.json
+	ComposerPackage                 // p2/<vendor>/<package>[~dev].json
+	ComposerFile                    // files/<vendor>/<package>/<version>.zip
+	GoList                          // <module>/@v/list
+	GoLatest                        // <module>/@latest
+	GoInfo                          // <module>/@v/<version>.info
+	GoMod                           // <module>/@v/<version>.mod
+	GoZip                           // <module>/@v/<version>.zip
 )
 
 // PackagePath is a parsed library request.
@@ -84,6 +94,7 @@ type PackagePath struct {
 	Filename string
 	Checksum string // "sha1", "md5", "sha256", "sha512" or ""
 	DistTag  string
+	Dev      bool // Composer: only the development versions are asked for
 }
 
 // Errors describing why a library request cannot be served. Their text is
@@ -103,7 +114,8 @@ var reFilename = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$`)
 // IsPackagePath reports whether path belongs to the library endpoints.
 func IsPackagePath(path string) bool {
 	return strings.HasPrefix(path, "/maven/") || strings.HasPrefix(path, "/npm/") ||
-		strings.HasPrefix(path, "/pypi/") || strings.HasPrefix(path, "/cargo/")
+		strings.HasPrefix(path, "/pypi/") || strings.HasPrefix(path, "/cargo/") ||
+		strings.HasPrefix(path, "/composer/") || strings.HasPrefix(path, "/go/")
 }
 
 // ParsePackagePath is the single place a library path is turned into a
@@ -126,6 +138,12 @@ func ParsePackagePath(method, path string) (PackagePath, error) {
 	}
 	if rest, ok := strings.CutPrefix(path, "/cargo/"); ok {
 		return parseCargo(method, rest)
+	}
+	if rest, ok := strings.CutPrefix(path, "/composer/"); ok {
+		return parseComposer(rest)
+	}
+	if rest, ok := strings.CutPrefix(path, "/go/"); ok {
+		return parseGo(rest)
 	}
 	return PackagePath{}, ErrPackagePath
 }
@@ -265,7 +283,8 @@ func NpmRepo(name string) (string, error) {
 	return repo, checkPackageRepo(repo)
 }
 
-// PackageFromRepo is the inverse mapping, for rebuilding the index.
+// PackageFromRepo is the inverse mapping, for rebuilding the index. A Go
+// module comes back in lowercase, see GoRepo.
 func PackageFromRepo(repo string) (format PackageFormat, name string, ok bool) {
 	parts := strings.Split(repo, "/")
 	if len(parts) < 3 || parts[0] != ReservedNamespace {
@@ -283,6 +302,10 @@ func PackageFromRepo(repo string) (format PackageFormat, name string, ok bool) {
 		return FormatPypi, last, true
 	case parts[1] == "cargo" && len(parts) == 3:
 		return FormatCargo, last, true
+	case parts[1] == "composer" && len(parts) == 4:
+		return FormatComposer, parts[2] + "/" + last, true
+	case parts[1] == "go" && strings.Contains(parts[2], "."):
+		return FormatGo, strings.Join(parts[2:], "/"), true
 	}
 	return "", "", false
 }

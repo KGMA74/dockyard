@@ -72,6 +72,10 @@ func resolveRepo(name string) (string, error) {
 		return reference.PypiRepo(rest)
 	case "cargo":
 		return reference.CargoRepo(rest)
+	case "composer":
+		return reference.ComposerRepo(rest)
+	case "go":
+		return reference.GoRepo(rest)
 	case "maven":
 		return mavenRepo(rest)
 	}
@@ -93,7 +97,8 @@ func scansCmd() *cobra.Command {
 		Use:   "scans",
 		Short: "Vulnerability scans of images and libraries (admin)",
 		Long: `Run and read Trivy scans. An image is named as you push it; a library
-as its build tool names it: com.example:auth, @team/auth, pypi:my-lib, cargo:my-lib.`,
+as its build tool names it: com.example:auth, @team/auth, pypi:my-lib, cargo:my-lib,
+composer:my-team/my-lib, go:example.com/my-lib.`,
 	}
 	cmd.AddCommand(scansListCmd(), scansShowCmd(), scansRunCmd(), scansReportCmd())
 	return cmd

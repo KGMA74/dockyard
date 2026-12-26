@@ -76,8 +76,13 @@ func isPrerelease(format string, v string) bool {
 
 // versionOrder is how a format's versions compare.
 func versionOrder(format string) func(a, b string) int {
-	if format == string(reference.FormatPypi) {
+	switch format {
+	case string(reference.FormatPypi):
 		return comparePypi
+	case string(reference.FormatGo):
+		return func(a, b string) int {
+			return compareVersions(strings.TrimPrefix(a, "v"), strings.TrimPrefix(b, "v"))
+		}
 	}
 	return compareVersions
 }

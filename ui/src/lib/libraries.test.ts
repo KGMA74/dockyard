@@ -10,6 +10,9 @@ describe('libraryName', () => {
     expect(libraryName('pkg/npm/plain/auth')).toBe('auth')
     expect(libraryName('pkg/pypi/my-lib')).toBe('my-lib')
     expect(libraryName('pkg/cargo/my_lib')).toBe('my_lib')
+    expect(libraryName('pkg/composer/my-team/lib')).toBe('my-team/lib')
+    expect(libraryName('pkg/go/github.com/team/lib/v2')).toBe('github.com/team/lib/v2')
+    expect(libraryName('pkg/go/nodomain/lib')).toBeNull()
   })
   it('leaves images alone', () => {
     for (const repo of ['team/app', 'pkg/x', 'pkg/maven/x']) expect(libraryName(repo)).toBeNull()
@@ -18,10 +21,12 @@ describe('libraryName', () => {
 
 describe('guides', () => {
   it('put the registry address in every tool and direction', () => {
-    for (const tool of ['gradle', 'maven', 'npm', 'pypi', 'cargo'] as Tool[]) {
+    for (const tool of ['gradle', 'maven', 'npm', 'pypi', 'cargo', 'composer', 'go'] as Tool[]) {
       for (const direction of ['publish', 'install'] as Direction[]) {
         const text = guideSteps(tool, direction, ctx).map(step => step.code).join('\n')
-        expect(text, `${tool} ${direction}`).toContain('registry.example.com/' + (tool === 'gradle' ? 'maven' : tool))
+        // The CLI only wants the server's address.
+        const path = direction === 'publish' && (tool === 'composer' || tool === 'go') ? '' : '/' + (tool === 'gradle' ? 'maven' : tool)
+        expect(text, `${tool} ${direction}`).toContain('https://registry.example.com' + path)
       }
     }
   })

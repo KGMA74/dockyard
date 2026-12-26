@@ -1,12 +1,12 @@
-# Libraries: Maven, npm, Python and Rust
+# Libraries: Maven, npm, Python, Rust, PHP and Go
 
 **[🇫🇷 Version française](./LIBRARIES.fr.md)**
 
-Dockyard can host your private Java, Kotlin, JavaScript, TypeScript, Python and Rust libraries next to your Docker images. You publish with the usual tool, and projects install them like any other dependency.
+Dockyard can host your private Java, Kotlin, JavaScript, TypeScript, Python, Rust, PHP and Go libraries next to your Docker images. You publish with the usual tool, and projects install them like any other dependency.
 
 - [Turn it on](#turn-it-on)
 - [Create the accounts](#create-the-accounts)
-- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [Python](#python) · [Cargo](#cargo) · [GitHub Actions](#github-actions)
+- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [Python](#python) · [Cargo](#cargo) · [Composer](#composer) · [Go](#go) · [GitHub Actions](#github-actions)
 - [Cache the public registries](#cache-the-public-registries)
 - [Rules worth knowing](#rules-worth-knowing)
 - [When it does not work](#when-it-does-not-work)
@@ -32,7 +32,7 @@ In the console, *Access → New robot account*. Two are enough to start:
 
 | Robot | Role | Repositories |
 |---|---|---|
-| `ci-libraries` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/my-team/*`, `pkg/pypi/my-team-*`, `pkg/cargo/my-team-*` |
+| `ci-libraries` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/my-team/*`, `pkg/pypi/my-team-*`, `pkg/cargo/my-team-*`, `pkg/composer/my-team/*`, `pkg/go/github.com/my-team/*` |
 | `read-libraries` | Reader | `pkg/*` |
 
 The username is `robot+ci-libraries`; the secret is shown once. On your own machine, your username with your password or CLI secret works too.
@@ -46,6 +46,8 @@ Repository patterns use the internal name of a library:
 | npm `auth` | `pkg/npm/plain/auth` |
 | Python `my-lib` | `pkg/pypi/my-lib` |
 | Rust `my-lib` | `pkg/cargo/my-lib` |
+| PHP `my-team/my-lib` | `pkg/composer/my-team/my-lib` |
+| Go `github.com/My-Team/my-lib` | `pkg/go/github.com/my-team/my-lib` (lowercase) |
 
 Every example below reads the credentials from the environment:
 
@@ -246,6 +248,60 @@ crates.io stays the default registry, and only the crates you mark `registry = "
 
 A yanked version can still be downloaded by the projects that already lock it. `cargo yank --undo` brings it back, and the pusher role is enough for both.
 
+## Composer
+
+This covers Laravel packages, which are ordinary Composer packages. Composer has no publish command, so [`dockyard-cli`](https://github.com/KGMA74/dockyard/releases/latest) does it. From the package's directory:
+
+```bash
+export DOCKYARD_SERVER=https://registry.example.com
+
+git tag v1.0.0
+dockyard-cli libraries publish .                   # the version is the tag of the commit
+dockyard-cli libraries publish . --version 1.0.0   # or give it
+```
+
+The last commit is what is published, never a file that is not in git. As with Packagist, `export-ignore` in `.gitattributes` leaves files out. Do not write the version in `composer.json`.
+
+**Install.**
+
+```bash
+composer config --global http-basic.registry.example.com "$DOCKYARD_USER" "$DOCKYARD_TOKEN"
+composer config repositories.dockyard composer https://registry.example.com/composer
+composer require my-team/my-lib
+```
+
+The first line writes to your account, the second to `composer.json`, which you commit. Composer takes a package from the first repository that has it, and this one comes before Packagist: a public package of the same name cannot take its place.
+
+Versions are written `1.2.0`, or `1.2.0-rc.1` for a pre-release (`alpha`, `beta`, `rc`).
+
+## Go
+
+Go has no publish command either. From the module's directory:
+
+```bash
+export DOCKYARD_SERVER=https://registry.example.com
+
+git tag v1.0.0
+dockyard-cli libraries publish .                   # the version is the tag of the commit
+dockyard-cli libraries publish . --version v1.0.0  # or give it
+```
+
+Here too the last commit is published, without `vendor/` nor the modules nested in it. The result is the one Go would build from git: `go.sum` stays the same whether a module comes from here or from its repository.
+
+**Install.** The credentials go in `~/.netrc`, as `machine registry.example.com`, `login` and `password` (see [Python](#python)). With a port in the address, write it there too. Then:
+
+```bash
+go env -w GOPROXY=https://registry.example.com/go,https://proxy.golang.org,direct
+go env -w GONOSUMDB='github.com/my-team/*'
+
+go get github.com/my-team/my-lib@latest
+```
+
+- **`GONOSUMDB`** keeps your modules out of Go's public checksum database, which cannot know them.
+- **`GOPRIVATE` must not cover them**: it tells Go to skip every proxy, this one included. If you need it, add `go env -w GONOPROXY=none`.
+- **HTTPS is required**: Go sends no credentials over plain HTTP.
+- From v2 on, the module path ends with `/v2`, as Go wants it.
+
 ## GitHub Actions
 
 Store `DOCKYARD_USER` and `DOCKYARD_TOKEN` as repository secrets, then publish on every version tag:
@@ -265,7 +321,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: KGMA74/dockyard/.github/actions/publish@main   # pin it to a commit
         with:
-          format: gradle        # or maven, npm, pypi, cargo
+          format: gradle        # or maven, npm, pypi, cargo, composer, go
           username: ${{ secrets.DOCKYARD_USER }}
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
@@ -289,14 +345,15 @@ Limit it to `refs/tags/v*` if only version tags may publish. An agent or a servi
 
 | Input | |
 |---|---|
-| `format` | `gradle`, `maven`, `npm`, `pypi` or `cargo` |
+| `format` | `gradle`, `maven`, `npm`, `pypi`, `cargo`, `composer` or `go` |
 | `username`, `token` | The robot account, and its secret if it has one |
 | `audience` | Without a token, the audience set on the robot |
-| `url` | The registry's address, for `pypi` only: the other tools read it from the project |
+| `url` | The registry's address, for `pypi`, `composer` and `go`: the other tools read it from the project |
+| `version` | For `composer` and `go`. By default, the git tag |
 | `path` | Project directory, `.` by default |
 | `npm-tag` | npm dist-tag; by default `latest`, or `next` for a pre-release |
 
-For Maven, the action provides the `settings.xml` when the project has none; the repository's `<id>` must then be `dockyard`. For Python, it uploads what is in `dist/`, or builds it first. For Cargo, the registry must be named `dockyard` in `.cargo/config.toml`.
+For Maven, the action provides the `settings.xml` when the project has none; the repository's `<id>` must then be `dockyard`. For Python, it uploads what is in `dist/`, or builds it first. For Cargo, the registry must be named `dockyard` in `.cargo/config.toml`. For PHP and Go, it downloads `dockyard-cli` and checks it.
 
 ## Cache the public registries
 
@@ -327,7 +384,7 @@ For Python, see [above](#python).
 
 Public and private libraries keep separate addresses on purpose: someone who publishes a public package under the name of one of yours cannot get it into your builds. The cache also refuses any library, and any npm scope, that is published here. Any account may read it.
 
-Gradle plugins come from their own portal, which is not cached. `npm audit` is not relayed. crates.io is not cached: Cargo keeps the two registries apart by itself.
+Gradle plugins come from their own portal, which is not cached. `npm audit` is not relayed. crates.io is not cached: Cargo keeps the two registries apart by itself. Nor are Packagist and Go modules: Composer and Go look here first by themselves.
 
 ## Scan dependencies
 
@@ -336,6 +393,8 @@ With `SCAN_ENABLED=true`, an administrator can scan a version from the library's
 - **Maven, Gradle**: the dependencies declared in the POM and those they bring along. Trivy reads their POMs on Maven Central; with `TRIVY_OFFLINE=true` only the declared ones are checked. The same happens, and the scan is marked *Partial*, when Maven Central limits the requests.
 - **npm**: the lowest version each range of `package.json` accepts. `^4.17.0` is reported if 4.17.0 is vulnerable, because the package lets its users keep it: raise the range.
 - **Python, Cargo**: the same, from the declared dependencies. Extras, and crates used only by tests, are left out.
+- **Composer**: the same, without `require-dev`.
+- **Go**: the exact versions of `go.mod`, indirect ones included.
 
 The library's own code is not analysed, and a vulnerable library is never blocked. The rule that blocks pulls applies to images.
 
@@ -368,6 +427,8 @@ The library's own code is not analysed, and a vulnerable library is never blocke
 | Gradle refuses the address | The registry is served over plain HTTP: use HTTPS, or `isAllowInsecureProtocol = true` for a local test |
 | pip ignores the address | The registry is served over plain HTTP: use HTTPS, or `--trusted-host` for a local test |
 | pip does not find a public dependency | Only the private index is configured: turn the cache on and add its address |
+| Go answers 401 | The address is in HTTP, or the port is missing in `~/.netrc` |
+| Go goes to GitHub instead of here | `GOPRIVATE` covers the module: see [Go](#go) |
 | npm, pip or Cargo downloads from the wrong address | `PACKAGES_PUBLIC_URL` is not the address clients use |
 
 ## Operations
