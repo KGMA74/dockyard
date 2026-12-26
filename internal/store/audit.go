@@ -1,5 +1,7 @@
 package store
 
+import "strings"
+
 type AuditEntry struct {
 	ID       int64  `json:"id"`
 	At       string `json:"at"`
@@ -21,21 +23,44 @@ func (s *Store) AddAudit(e AuditEntry) error {
 	return err
 }
 
-// ListAudit returns entries newest-first, optionally filtered by repo and/or
-// actor, plus the total count matching the filter.
-func (s *Store) ListAudit(repo, actor string, limit, offset int) ([]*AuditEntry, int, error) {
+// AuditFilter narrows the journal; its zero value matches everything.
+type AuditFilter struct {
+	Repo  string // exact name
+	Actor string // exact name
+	// Query is part of an account, an address, or a repository[:tag] as
+	// stored or as its build tool writes it (group:artifact, @scope/name).
+	Query string
+	// Failed keeps what was refused or went wrong.
+	Failed bool
+}
+
+// auditSeparators makes "bf.kgmadev:lib", "bf/kgmadev/lib" and "@scope/lib"
+// comparable: every separator of a name becomes a dot.
+var auditSeparators = strings.NewReplacer("/", ".", ":", ".", "@", ".")
+
+// ListAudit returns the entries matching filter, newest first, plus their
+// total count.
+func (s *Store) ListAudit(filter AuditFilter, limit, offset int) ([]*AuditEntry, int, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
 	where := " WHERE 1=1"
 	args := []any{}
-	if repo != "" {
+	if filter.Repo != "" {
 		where += " AND repo = ?"
-		args = append(args, repo)
+		args = append(args, filter.Repo)
 	}
-	if actor != "" {
+	if filter.Actor != "" {
 		where += " AND actor = ?"
-		args = append(args, actor)
+		args = append(args, filter.Actor)
+	}
+	if q := strings.ToLower(strings.TrimSpace(filter.Query)); q != "" {
+		where += ` AND (instr(lower(actor), ?) OR instr(source_ip, ?) OR instr(lower(details), ?)
+			OR instr(replace(replace('.' || lower(repo) || ':' || lower(tag), '/', '.'), ':', '.'), ?))`
+		args = append(args, q, q, q, auditSeparators.Replace(q))
+	}
+	if filter.Failed {
+		where += " AND (result = 'failure' OR result GLOB '[45][0-9][0-9]')"
 	}
 
 	var total int

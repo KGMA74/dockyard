@@ -187,7 +187,7 @@ export default function RetentionSection() {
         query={policies}
         unavailable={{ title: t('retention.unavailableTitle'), body: t('kit.proxyUnavailable') }}
         isEmpty={data => data.length === 0}
-        empty={<EmptyState icon={CalendarClock} title={t('retention.emptyTitle')} description={t('retention.emptyBody')} />}
+        empty={<EmptyState compact icon={CalendarClock} title={t('retention.emptyTitle')} description={t('retention.emptyBody')} />}
       >
         {data => (
           <Panel>

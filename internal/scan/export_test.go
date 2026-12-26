@@ -260,7 +260,7 @@ func TestReportExportIsNotCachedAndIsAudited(t *testing.T) {
 		}
 	}
 
-	entries, _, err := h.store.ListAudit("team/app", "", 50, 0)
+	entries, _, err := h.store.ListAudit(store.AuditFilter{Repo: "team/app"}, 50, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

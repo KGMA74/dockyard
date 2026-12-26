@@ -44,6 +44,20 @@ describe('req() error handling', () => {
     const res = await getRepositories()
     expect(res).toEqual({ repositories: [], total: 0 })
     expect(fetchMock).toHaveBeenCalledTimes(3)
+    // The refresh token of an older version leaves the page's storage for good.
+    expect(localStorage.getItem('dockyard_refresh')).toBeNull()
+    expect(localStorage.getItem('dockyard_token')).toBe('new')
+  })
+
+  it('uses the session another tab renewed instead of signing out', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(okJson({ error: 'expired' }, 401))
+      .mockImplementationOnce(async () => {
+        localStorage.setItem('dockyard_token', 'from-the-other-tab')
+        return okJson({ error: 'already used' }, 401)
+      })
+      .mockResolvedValueOnce(okJson({ repositories: [], total: 0 }))
+    await expect(getRepositories()).resolves.toEqual({ repositories: [], total: 0 })
   })
 })
 

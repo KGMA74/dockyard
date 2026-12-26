@@ -93,7 +93,7 @@ Configure it in one of two places:
 | `OIDC_ADMIN_GROUPS`, `OIDC_PUSHER_GROUPS`, `OIDC_READER_GROUPS` | | Comma-separated. When any is set, roles follow the groups at every sign-in; otherwise administrators manage them |
 | `OIDC_DEFAULT_ROLE` | `reader` | For people in none of the groups: `reader`, `pusher`, `admin`, or `none` to refuse them |
 
-Accounts are created at the first sign-in. They are matched on the provider's subject, never on the username, so an SSO identity cannot take over a local account. They have no password: for `docker login`, create a CLI secret in *Settings*.
+Accounts are created at the first sign-in. They are matched on the provider's subject, never on the username, so an SSO identity cannot take over a local account. They have no password: for `docker login`, create a CLI secret in *Settings*. `dockyard-cli login` needs none, it signs in through the browser.
 
 ## HTTPS
 

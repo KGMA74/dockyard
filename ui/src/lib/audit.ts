@@ -7,7 +7,7 @@ import { libraryName } from './libraries'
 // auth events, and as "METHOD /api/admin/path" for admin API mutations. The
 // second form is precise but not something anyone wants to read in a table.
 
-const KNOWN_ACTIONS = ['login', 'logout', 'change-password', 'push', 'delete-manifest', 'scan', 'pull-blocked', 'publish-library']
+const KNOWN_ACTIONS = ['login', 'logout', 'change-password', 'push', 'delete-manifest', 'scan', 'scan-export', 'cli-login', 'cli-secret', 'pull-blocked', 'publish-library']
 
 const ADMIN_ROUTES: [RegExp, string][] = [
   [/^DELETE \/api\/admin\/repositories\/manifests$/, 'deleteTag'],
@@ -82,6 +82,8 @@ export function resultTone(result: string): Tone {
 export function resultLabel(result: string, t: TFunction): string {
   if (result === 'success' || /^2\d\d$/.test(result)) return t('audit.results.ok')
   if (result === 'failure') return t('audit.results.failed')
+  if (result === 'queued') return t('audit.results.queued')
+  if (result === 'cached') return t('audit.results.cached')
   if (result === '401') return t('audit.results.unauthorized')
   if (result === '403') return t('audit.results.denied')
   if (result === '404') return t('audit.results.notFound')

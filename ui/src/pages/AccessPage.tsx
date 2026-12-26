@@ -19,6 +19,7 @@ import {
   RoleBadge,
   RowAction,
   Section,
+  ShowMore,
   splitList,
   StatusBadge,
   Timestamp,
@@ -31,6 +32,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 const ROLES: Role[] = ['admin', 'pusher', 'reader']
 const MIN_PASSWORD = 8
+/** Sessions listed before "show more": the most recent ones matter. */
+const SESSIONS_SHOWN = 8
 
 function RoleField({ value, onChange }: { value: Role; onChange: (role: Role) => void }) {
   const { t } = useTranslation()
@@ -157,6 +160,7 @@ export default function AccessPage() {
   const [editing, setEditing] = useState<UserInfo | null>(null)
   const [deleting, setDeleting] = useState<UserInfo | null>(null)
   const [revoking, setRevoking] = useState<SessionInfo | null>(null)
+  const [allSessions, setAllSessions] = useState(false)
 
   const sessionCount = (username: string) => sessions.data?.sessions.filter(s => s.username === username).length ?? 0
 
@@ -255,9 +259,11 @@ export default function AccessPage() {
         <QueryPanel
           query={sessions}
           isEmpty={data => data.sessions.length === 0}
-          empty={<EmptyState icon={MonitorSmartphone} title={t('access.noSession')} />}
+          empty={<EmptyState compact icon={MonitorSmartphone} title={t('access.noSession')} />}
         >
-          {data => (
+          {data => {
+            const shown = allSessions ? data.sessions : data.sessions.slice(0, SESSIONS_SHOWN)
+            return (
             <Panel>
               <Table>
                 <TableHeader>
@@ -266,27 +272,30 @@ export default function AccessPage() {
                     <TableHead>{t('access.client')}</TableHead>
                     <TableHead className="hidden md:table-cell">{t('access.ipAddress')}</TableHead>
                     <TableHead className="hidden text-right sm:table-cell">{t('access.signedIn')}</TableHead>
-                    <TableHead className="text-right">{t('access.lastSeen')}</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">{t('access.lastSeen')}</TableHead>
                     <TableHead className="w-12 px-4" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.sessions.map(item => {
+                  {shown.map(item => {
                     const current = item.id === data.current_id
                     return (
                       <TableRow key={item.id}>
                         <TableCell className="px-4 font-medium">
-                          {item.username}
-                          {current && <StatusBadge tone="info" className="ml-2">{t('access.thisSession')}</StatusBadge>}
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {item.username}
+                            {current && <StatusBadge tone="info">{t('access.thisSession')}</StatusBadge>}
+                          </span>
                         </TableCell>
                         <TableCell className="max-w-48 truncate text-muted-foreground" title={item.user_agent}>
                           {describeClient(item.user_agent)}
+                          <Timestamp value={item.last_seen_at} className="block text-xs sm:hidden" />
                         </TableCell>
                         <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">{item.ip || '—'}</TableCell>
                         <TableCell className="hidden text-right text-xs text-muted-foreground sm:table-cell">
                           <Timestamp value={item.created_at} />
                         </TableCell>
-                        <TableCell className="text-right text-xs text-muted-foreground">
+                        <TableCell className="hidden text-right text-xs text-muted-foreground sm:table-cell">
                           <Timestamp value={item.last_seen_at} />
                         </TableCell>
                         <TableCell className="px-4 text-right">
@@ -299,8 +308,10 @@ export default function AccessPage() {
                   })}
                 </TableBody>
               </Table>
+              <ShowMore hidden={data.sessions.length - shown.length} onClick={() => setAllSessions(true)} />
             </Panel>
-          )}
+            )
+          }}
         </QueryPanel>
       </Section>
 

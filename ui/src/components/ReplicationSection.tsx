@@ -105,7 +105,7 @@ export default function ReplicationSection() {
         query={targets}
         unavailable={{ title: t('replication.unavailableTitle'), body: t('kit.proxyUnavailable') }}
         isEmpty={data => data.length === 0}
-        empty={<EmptyState icon={Copy} title={t('replication.emptyTitle')} description={t('replication.emptyBody')} />}
+        empty={<EmptyState compact icon={Copy} title={t('replication.emptyTitle')} description={t('replication.emptyBody')} />}
       >
         {data => (
           <Panel>

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -36,7 +35,7 @@ func LoadConfig() (*Config, error) {
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("not logged in — run: dockyard-cli login <server> -u <user> -p <password>")
+		return nil, fmt.Errorf("not logged in — run: dockyard-cli login <server>")
 	}
 	var cfg Config
 	if err := json.Unmarshal(raw, &cfg); err != nil {
@@ -69,37 +68,14 @@ func NewClient(cfg *Config) *Client {
 	return &Client{cfg: cfg, http: &http.Client{Timeout: 5 * time.Minute}}
 }
 
-// Login authenticates and persists the session.
-func Login(server, username, password string) error {
-	server = strings.TrimRight(server, "/")
-	body, _ := json.Marshal(map[string]string{"username": username, "password": password})
-	resp, err := http.Post(server+"/api/admin/auth/login", "application/json", bytes.NewReader(body))
+func (c *Client) refresh() error {
+	body, _ := json.Marshal(map[string]string{"refresh_token": c.cfg.RefreshToken})
+	req, err := http.NewRequest(http.MethodPost, c.cfg.Server+"/api/admin/auth/refresh", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return apiError(resp)
-	}
-	var tokens struct {
-		Token        string `json:"token"`
-		RefreshToken string `json:"refresh_token"`
-		Role         string `json:"role"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&tokens); err != nil {
-		return err
-	}
-	cfg := &Config{Server: server, Token: tokens.Token, RefreshToken: tokens.RefreshToken}
-	if err := cfg.Save(); err != nil {
-		return err
-	}
-	fmt.Printf("Logged in to %s as %s (%s)\n", server, username, tokens.Role)
-	return nil
-}
-
-func (c *Client) refresh() error {
-	body, _ := json.Marshal(map[string]string{"refresh_token": c.cfg.RefreshToken})
-	resp, err := http.Post(c.cfg.Server+"/api/admin/auth/refresh", "application/json", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}

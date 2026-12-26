@@ -376,6 +376,7 @@ func TestSecurityHeadersAndStaticRouting(t *testing.T) {
 			"X-Content-Type-Options": "nosniff",
 			"X-Frame-Options":        "DENY",
 			"Referrer-Policy":        "no-referrer",
+			"Permissions-Policy":     permissionsPolicy,
 		} {
 			if got := rec.Header().Get(header); got != want {
 				t.Errorf("GET %s: %s = %q, want %q", path, header, got, want)
@@ -385,6 +386,23 @@ func TestSecurityHeadersAndStaticRouting(t *testing.T) {
 		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
 			t.Errorf("GET %s: weak or missing CSP: %q", path, csp)
 		}
+	}
+
+	// Tokens and one-time secrets travel in API answers: never cached.
+	if cc := get("/api/admin/auth/oidc").Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("API Cache-Control = %q, want no-store", cc)
+	}
+
+	// HTTPS-only headers, also when a proxy in front holds the certificate.
+	if hsts := get("/").Header().Get("Strict-Transport-Security"); hsts != "" {
+		t.Errorf("HSTS over plain HTTP: %q", hsts)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("X-Forwarded-Proto", "https")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Header().Get("Strict-Transport-Security") == "" || rec.Header().Get("Cross-Origin-Opener-Policy") != "same-origin" {
+		t.Errorf("HTTPS behind a proxy: missing headers in %v", rec.Header())
 	}
 
 	// Registry traffic is for container runtimes — no browser headers there.
@@ -398,9 +416,7 @@ func TestSecurityHeadersAndStaticRouting(t *testing.T) {
 	}
 
 	// Unknown API paths are a JSON 404, not the SPA shell with a 200.
-	rec := get("/api/admin/does-not-exist-and-is-not-under-auth/../../nope")
 	if rec := get("/api/nope"); rec.Code != http.StatusNotFound || !strings.Contains(rec.Header().Get("Content-Type"), "json") {
 		t.Errorf("GET /api/nope = %d %q, want a JSON 404", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	_ = rec
 }
