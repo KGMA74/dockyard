@@ -118,6 +118,7 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       }}
       onClose={onClose}
       canSubmit={nameOk && identityOk}
+      wide
     >
       <Field label={t('robots.name')} hint={t('robots.nameHint', { username: `robot+${name || 'name'}` })}>
         {ids => (
@@ -171,6 +172,8 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
           </NativeSelect>
         )}
       </Field>
+      {/* Next to the sign-in it depends on: an identity needs no expiry. */}
+      <LifetimeField value={lifetime} onChange={setLifetime} hint={signIn === 'secret' ? undefined : t('robots.expiresHintIdentity')} />
       {signIn === 'github' && (
         <>
           <Field label={t('robots.githubRepository')}>
@@ -192,11 +195,10 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         </>
       )}
       {signIn !== 'secret' && (
-        <Field label={t('robots.audience')} hint={t('robots.audienceHint')}>
+        <Field label={t('robots.audience')} hint={t('robots.audienceHint')} className="sm:col-span-2">
           {ids => <Input {...ids} value={audience} onChange={e => setAudience(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
         </Field>
       )}
-      <LifetimeField value={lifetime} onChange={setLifetime} hint={signIn === 'secret' ? undefined : t('robots.expiresHintIdentity')} />
     </FormDialog>
   )
 }

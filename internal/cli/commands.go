@@ -24,7 +24,7 @@ func Root(version string) *cobra.Command {
 	}
 	root.AddCommand(
 		loginCmd(), reposCmd(), tagsCmd(), deleteCmd(), gcCmd(),
-		exportCmd(), importCmd(), usersCmd(), sessionsCmd(), librariesCmd(),
+		exportCmd(), importCmd(), usersCmd(), sessionsCmd(), librariesCmd(), scansCmd(),
 	)
 	return root
 }
@@ -424,8 +424,10 @@ func jsonDecode(r io.Reader, out any) error {
 }
 
 func librariesCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "List libraries (Maven, npm, PyPI, Cargo), rebuild their index"}
+	cmd := &cobra.Command{Use: "libraries", Aliases: []string{"libs"}, Short: "Publish and list libraries (Maven, npm, PyPI, Cargo), rebuild their index"}
 	cmd.AddCommand(
+		publishCmd(),
+		libraryVersionsCmd(),
 		&cobra.Command{
 			Use:   "list",
 			Short: "List libraries",
@@ -479,4 +481,39 @@ func librariesCmd() *cobra.Command {
 		},
 	)
 	return cmd
+}
+
+func libraryVersionsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "versions <library>",
+		Short: "List a library's versions: com.example:auth, @team/auth, pypi:my-lib, cargo:my-lib",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			c, err := client()
+			if err != nil {
+				return err
+			}
+			repo, err := resolveRepo(args[0])
+			if err != nil {
+				return err
+			}
+			var out struct {
+				Versions []struct {
+					Version   string   `json:"version"`
+					Tags      []string `json:"tags"`
+					Files     []any    `json:"files"`
+					CreatedAt string   `json:"created_at"`
+					CreatedBy string   `json:"created_by"`
+				} `json:"versions"`
+			}
+			if err := c.GetJSON("/api/admin/packages/versions?name="+url.QueryEscape(repo), &out); err != nil {
+				return err
+			}
+			w := table("VERSION", "TAGS", "FILES", "PUBLISHED", "BY")
+			for _, v := range out.Versions {
+				_, _ = fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\n", v.Version, strings.Join(v.Tags, ","), len(v.Files), v.CreatedAt, v.CreatedBy)
+			}
+			return w.Flush()
+		},
+	}
 }

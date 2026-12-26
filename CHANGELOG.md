@@ -4,6 +4,15 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
+### Added
+
+- `dockyard-cli libraries publish`: publish a Maven POM with its jars, an npm tarball or Python wheels and sdists, with a robot account, as in CI.
+- `dockyard-cli libraries versions` and `dockyard-cli scans` (`list`, `show`, `run --wait --fail-on`, `report --format json|csv|pdf`), for images and libraries alike. Libraries are named as their build tool names them: `com.example:auth`, `@team/auth`, `pypi:my-lib`.
+
+### Changed
+
+- Long forms in the console keep their title and buttons in view and scroll their fields. The new user and new robot account forms are wider, with fields side by side.
+
 ## 0.11.1 - 2026-12-25
 
 ### Added
