@@ -31,6 +31,7 @@ type Publisher struct {
 	Server   string
 	Username string
 	Password string
+	Version  string // for PHP and Go; empty: the tag of the commit
 	HTTP     *http.Client
 	Out      io.Writer
 }
@@ -209,20 +210,29 @@ func (p *Publisher) PublishPypi(file string) error {
 }
 
 // Publish sorts files by ecosystem: a .pom takes the files built with it,
-// each .tgz is an npm package, each .whl or sdist a Python distribution.
+// each .tgz is an npm package, each .whl or sdist a Python distribution. A
+// directory is a PHP package or a Go module.
 func (p *Publisher) Publish(files []string, distTag string) error {
-	var poms, mavenFiles, npm, pypi []string
+	var poms, mavenFiles, npm, pypi, composer, directories []string
 	withPOM := false
 	for _, f := range files {
 		withPOM = withPOM || isPOM(filepath.Base(f))
 	}
 	for _, f := range files {
 		name := filepath.Base(f)
+		info, err := os.Stat(f)
+		if err != nil {
+			return err
+		}
 		switch {
+		case info.IsDir():
+			directories = append(directories, f)
 		case isPOM(name):
 			poms = append(poms, f)
 		case strings.HasSuffix(name, ".tgz"):
 			npm = append(npm, f)
+		case strings.HasSuffix(name, ".zip") && !withPOM && isComposerArchive(f):
+			composer = append(composer, f)
 		// A .zip next to a POM is a Maven artifact (a distribution); alone,
 		// an old-style Python sdist.
 		case strings.HasSuffix(name, ".whl"), strings.HasSuffix(name, ".tar.gz"),
@@ -255,7 +265,31 @@ func (p *Publisher) Publish(files []string, distTag string) error {
 			return err
 		}
 	}
+	for _, f := range composer {
+		archive, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		if err := p.publishComposer(archive, p.Version); err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(f), err)
+		}
+	}
+	for _, dir := range directories {
+		if err := p.publishDirectory(dir); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// isComposerArchive tells the zip of a PHP package from an old Python sdist.
+func isComposerArchive(file string) bool {
+	archive, err := os.ReadFile(file)
+	if err != nil {
+		return false
+	}
+	_, err = fileInZip(archive, isComposerJSON)
+	return err == nil
 }
 
 // isPOM recognises the POM Maven leaves in target/ (auth-1.0.0.pom, or the
@@ -265,16 +299,21 @@ func isPOM(name string) bool {
 }
 
 func publishCmd() *cobra.Command {
-	var server, username, distTag string
+	var server, username, distTag, version string
 	var tokenStdin bool
 	cmd := &cobra.Command{
-		Use:   "publish <file>...",
-		Short: "Publish library files: a .pom with its jars, npm .tgz, Python .whl or sdist",
+		Use:   "publish <file or directory>...",
+		Short: "Publish library files: a .pom with its jars, npm .tgz, Python .whl or sdist, or the directory of a PHP package or Go module",
 		Long: `Publish what a build produced, with a robot account as in CI.
 
   dockyard-cli libraries publish build/publications/lib/pom-default.xml build/libs/auth-1.0.0*.jar
   dockyard-cli libraries publish team-auth-1.0.0.tgz --tag beta
   dockyard-cli libraries publish dist/*
+  dockyard-cli libraries publish .                   # PHP or Go, at the tag of the commit
+  dockyard-cli libraries publish . --version 1.0.0
+
+PHP packages and Go modules are published from the last commit of their
+directory, not from the files as they are.
 
 Credentials come from DOCKYARD_USER and DOCKYARD_TOKEN (or --token-stdin),
 the server from --server, DOCKYARD_SERVER or the one you logged in to.
@@ -285,7 +324,7 @@ Crates go through cargo publish.`,
 			if err != nil {
 				return err
 			}
-			p.Out = cmd.OutOrStdout()
+			p.Out, p.Version = cmd.OutOrStdout(), version
 			return p.Publish(args, distTag)
 		},
 	}
@@ -293,6 +332,7 @@ Crates go through cargo publish.`,
 	cmd.Flags().StringVarP(&username, "username", "u", "", "account (default DOCKYARD_USER)")
 	cmd.Flags().BoolVar(&tokenStdin, "token-stdin", false, "read the secret from stdin instead of DOCKYARD_TOKEN")
 	cmd.Flags().StringVar(&distTag, "tag", "latest", "npm dist-tag to point at the new version")
+	cmd.Flags().StringVar(&version, "version", "", "PHP and Go: the version (default: the git tag of the commit)")
 	return cmd
 }
 

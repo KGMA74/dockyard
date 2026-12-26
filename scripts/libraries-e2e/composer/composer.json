@@ -1,0 +1,7 @@
+{
+  "name": "kgmadev/e2e",
+  "description": "Published by Dockyard's CI",
+  "license": "MIT",
+  "require": { "php": ">=8.1", "psr/log": "^3.0" },
+  "autoload": { "psr-4": { "Kgmadev\\E2e\\": "src/" } }
+}

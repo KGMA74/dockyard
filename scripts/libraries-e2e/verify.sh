@@ -5,7 +5,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+front=
+trap '[ -z "$front" ] || kill "$front"; chmod -R u+w "$work"; rm -rf "$work"' EXIT
 # HOME changes below, and with it where rustup looks for its toolchain.
 export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
 cargo="$(command -v cargo)"
@@ -81,6 +82,37 @@ echo 'fn main() { println!("{}", kgmadev_e2e::hello()) }' > "$work/rust/src/main
 CARGO_REGISTRIES_DOCKYARD_TOKEN="Basic $(printf '%s:%s' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" | base64 -w0)"
 export CARGO_REGISTRIES_DOCKYARD_TOKEN
 [ "$(cd "$work/rust" && CARGO_HOME="$work/cargo-home" "$cargo" run -q)" = "from rust" ]
+
+echo "== Composer installs a private package, and its public dependency from Packagist"
+host="${DOCKYARD_URL#*://}"
+export COMPOSER_HOME="$work/composer-home"
+mkdir -p "$work/php" "$COMPOSER_HOME"
+(
+  cd "$work/php"
+  echo '{"name":"ci/app","version":"1.0.0"}' > composer.json
+  composer config repositories.dockyard composer "$DOCKYARD_URL/composer"
+  composer config secure-http false
+  composer config --global "http-basic.$host" "$DOCKYARD_USER" "$DOCKYARD_TOKEN"
+  composer require -q --no-interaction kgmadev/e2e:1.0.0
+  [ "$(php -r 'require "vendor/autoload.php"; interface_exists(Psr\Log\LoggerInterface::class) || exit(1); echo Kgmadev\E2e\Hello::hi();')" = "from php" ]
+)
+
+echo "== Go installs from an empty cache, over HTTPS"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/key.pem" -out "$work/cert.pem" -days 1 \
+  -subj /CN=localhost -addext subjectAltName=DNS:localhost 2> /dev/null
+(cd "$here/tls" && go build -o "$work/tlsfront" .)
+"$work/tlsfront" localhost:5443 "$DOCKYARD_URL" "$work/cert.pem" "$work/key.pem" &
+front=$!
+printf 'machine localhost:5443\nlogin %s\npassword %s\n' "$DOCKYARD_USER" "$DOCKYARD_TOKEN" > "$HOME/.netrc"
+mkdir -p "$work/go"
+printf 'module app\n\ngo 1.21\n' > "$work/go/go.mod"
+printf 'package main\n\nimport (\n\t"fmt"\n\n\t"example.com/KGMAdev/e2e"\n)\n\nfunc main() { fmt.Println(e2e.Hello()) }\n' > "$work/go/main.go"
+sleep 1
+[ "$(
+  cd "$work/go"
+  export GOMODCACHE="$work/gomod" GOPROXY=https://localhost:5443/go GONOSUMDB='example.com/*' SSL_CERT_FILE="$work/cert.pem"
+  go get example.com/KGMAdev/e2e@latest >&2 && go run .
+)" = "from go" ]
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 jar="$DOCKYARD_URL/maven/bf/kgmadev/e2e-gradle/1.0.0/e2e-gradle-1.0.0.jar"

@@ -1707,11 +1707,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List libraries (Maven, npm, PyPI, Cargo)
+         * List libraries (Maven, npm, PyPI, Cargo, Composer, Go)
          * @description Filtered to the repositories the account may read (`pkg/…`). Answers
          *     with `enabled: false` and no library when `PACKAGES_ENABLED` is off.
-         *     Libraries are published and installed on `/maven`, `/npm`, `/pypi` and
-         *     `/cargo` with the ecosystems' own tools, not through this API.
+         *     Libraries are published and installed on `/maven`, `/npm`, `/pypi`,
+         *     `/cargo`, `/composer` and `/go` with the ecosystems' own tools, not through this API.
          */
         get: {
             parameters: {
@@ -1781,7 +1781,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            format: "maven" | "npm" | "pypi" | "cargo";
+                            format: "maven" | "npm" | "pypi" | "cargo" | "composer" | "go";
                             name: string;
                             repo: string;
                             versions: components["schemas"]["LibraryVersion"][];
@@ -3802,7 +3802,7 @@ export interface components {
         };
         Library: {
             /** @enum {string} */
-            format: "maven" | "npm" | "pypi" | "cargo";
+            format: "maven" | "npm" | "pypi" | "cargo" | "composer" | "go";
             /** @example bf.kgmadev:thil-starter */
             name: string;
             /** @example pkg/maven/bf/kgmadev/thil-starter */

@@ -133,7 +133,7 @@
   "login": {
     "subtitle": "Registre d'artefacts",
     "heroTitle": "Ce que vos équipes construisent, chez vous",
-    "heroDescription": "Rangez et partagez images Docker et librairies Java, JavaScript, Python et Rust au même endroit.",
+    "heroDescription": "Rangez et partagez images Docker et librairies Java, JavaScript, Python, PHP, Go et Rust au même endroit.",
     "fact1": "docker push, gradle publish, npm publish, twine upload, cargo publish : vos outils habituels",
     "fact2": "les mêmes comptes et droits d'accès pour tout ce que vous publiez",
     "fact3": "scan, signatures, rétention et réplication des images intégrés",
@@ -980,7 +980,7 @@
       "gc_grace_period": "Délai de grâce du GC",
       "metrics": "Métriques Prometheus (/metrics)",
       "tracing": "Traces OpenTelemetry",
-      "libraries": "Librairies (Maven, npm, Python, Rust)",
+      "libraries": "Librairies (Maven, npm, Python, Rust, PHP, Go)",
       "libraries_url": "Adresse pour les outils de build",
       "libraries_max_upload": "Taille maximale d'un fichier",
       "scan_retention": "Anciens scans conservés"
@@ -1080,7 +1080,7 @@
   },
   "libraries": {
     "title": "Librairies",
-    "description": "Vos paquets Java, JavaScript, Python et Rust privés, rangés à côté des images, avec les mêmes comptes et les mêmes droits.",
+    "description": "Vos paquets Java, JavaScript, Python, PHP, Go et Rust privés, rangés à côté des images, avec les mêmes comptes et les mêmes droits.",
     "filter": "Filtrer les librairies…",
     "format": "Format",
     "format_all": "Toutes",
@@ -1088,6 +1088,8 @@
     "format_npm": "npm",
     "format_pypi": "Python",
     "format_cargo": "Rust",
+    "format_composer": "PHP",
+    "format_go": "Go",
     "library": "Librairie",
     "latest": "Dernière",
     "versions": "Versions",
@@ -1098,7 +1100,7 @@
     "noMatch": "Aucune librairie ne correspond à ces filtres",
     "offTitle": "Les librairies sont désactivées",
     "offBody": "Demandez à un administrateur de les activer.",
-    "offBodyAdmin": "Dockyard peut aussi héberger vos paquets Maven, npm, Python et Rust. Définissez ces variables sur le serveur, puis redémarrez-le. Les noms d'image commençant par pkg/ deviennent réservés."
+    "offBodyAdmin": "Dockyard peut aussi héberger vos paquets Maven, npm, Python, Rust, PHP et Go. Définissez ces variables sur le serveur, puis redémarrez-le. Les noms d'image commençant par pkg/ deviennent réservés."
   },
   "library": {
     "install": "L'ajouter à un projet",
@@ -1122,6 +1124,8 @@
     "scanBody_maven": "Le scan vérifie les dépendances déclarées dans le POM, et celles qu'elles entraînent.",
     "scanBody_npm": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte.",
     "scanBody_pypi": "Le scan vérifie la version la plus basse que chaque dépendance accepte, hors extras.",
+    "scanBody_composer": "Le scan vérifie la version la plus basse que chaque dépendance accepte, hors require-dev.",
+    "scanBody_go": "Le scan vérifie les versions écrites dans go.mod.",
     "scanBody_cargo": "Le scan vérifie la version la plus basse que chaque dépendance déclarée accepte, hors dépendances de test.",
     "yanked": "Retirée",
     "yankedBody": "Retirée avec cargo yank : les nouveaux projets ne l'ont plus, ceux qui l'utilisent déjà la gardent.",
@@ -1147,6 +1151,8 @@
       "pip": "pip",
       "uv": "uv",
       "cargo": "Cargo",
+      "composer": "Composer",
+      "go": "Go",
       "actions": "GitHub Actions"
     },
     "steps": {
@@ -1155,6 +1161,12 @@
       "pypiCredentials": "Donnez à twine l'adresse et les identifiants. Avec uv publish, les variables sont UV_PUBLISH_URL, UV_PUBLISH_USERNAME et UV_PUBLISH_PASSWORD.",
       "pipCredentials": "Donnez les identifiants à pip et uv : ils lisent ce fichier, qui doit rester sur votre poste.",
       "cargoCredentials": "Donnez les identifiants à votre terminal. Cargo les veut réunis et encodés en base64.",
+      "cliCredentials": "PHP et Go n'ont pas de commande pour publier : dockyard-cli s'en charge. Installez-la depuis la page des releases, puis donnez-lui l'adresse et les identifiants.",
+      "cliPublish": "Posez un tag sur le commit, puis publiez-le depuis le dossier du projet. Les fichiers non commités sont laissés de côté.",
+      "composerAuth": "Donnez les identifiants à Composer. Ils vont dans un fichier de votre compte, pas dans le projet.",
+      "composerRepository": "Déclarez le dépôt dans composer.json. Composer cherche ici d'abord, puis sur Packagist ce qui n'est pas ici.",
+      "netrc": "Donnez les identifiants à Go : il lit ce fichier, qui doit rester sur votre poste, et ne les envoie qu'en HTTPS.",
+      "goProxy": "Dites à Go de chercher ici d'abord, et gardez vos modules hors de la base publique de sommes de contrôle : mettez leur chemin à la place de example.com. GOPRIVATE ne doit pas les couvrir, sinon Go ne passerait pas par ce serveur.",
       "cargoRegistry": "Nommez le registre. Ce fichier ne contient aucun secret : commitez-le.",
       "pipNoCache": "Indiquez ce serveur à pip. Il ne sert que vos paquets : pour ceux de PyPI, un administrateur doit activer son cache. N'ajoutez pas PyPI comme deuxième index, sinon pip pourrait prendre un paquet public du même nom.",
       "uv": "Avec uv, à la place des deux étapes précédentes : uv cherche ici d'abord, et ailleurs seulement ce qui n'est pas ici. Installez avec uv sync.",

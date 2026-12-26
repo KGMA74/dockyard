@@ -1,12 +1,12 @@
-# Librairies : Maven, npm, Python et Rust
+# Librairies : Maven, npm, Python, Rust, PHP et Go
 
 **[🇬🇧 English version](./LIBRARIES.md)**
 
-Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript, TypeScript, Python et Rust à côté de vos images Docker. Vous publiez avec l'outil habituel, et les projets les installent comme n'importe quelle dépendance.
+Dockyard peut héberger vos librairies privées Java, Kotlin, JavaScript, TypeScript, Python, Rust, PHP et Go à côté de vos images Docker. Vous publiez avec l'outil habituel, et les projets les installent comme n'importe quelle dépendance.
 
 - [Activer](#activer)
 - [Créer les comptes](#créer-les-comptes)
-- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [Python](#python) · [Cargo](#cargo) · [GitHub Actions](#github-actions)
+- [Gradle](#gradle) · [Maven](#maven) · [npm](#npm-pnpm-yarn) · [Python](#python) · [Cargo](#cargo) · [Composer](#composer) · [Go](#go) · [GitHub Actions](#github-actions)
 - [Mettre en cache les registres publics](#mettre-en-cache-les-registres-publics)
 - [Les règles à connaître](#les-règles-à-connaître)
 - [Quand ça ne marche pas](#quand-ça-ne-marche-pas)
@@ -32,7 +32,7 @@ Dans la console, *Accès → Nouveau compte robot*. Deux suffisent pour commence
 
 | Robot | Rôle | Dépôts |
 |---|---|---|
-| `ci-librairies` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/mon-equipe/*`, `pkg/pypi/mon-equipe-*`, `pkg/cargo/mon-equipe-*` |
+| `ci-librairies` | Pusher | `pkg/maven/com/example/*`, `pkg/npm/scoped/mon-equipe/*`, `pkg/pypi/mon-equipe-*`, `pkg/cargo/mon-equipe-*`, `pkg/composer/mon-equipe/*`, `pkg/go/github.com/mon-equipe/*` |
 | `lecture-librairies` | Reader | `pkg/*` |
 
 Le nom d'utilisateur est `robot+ci-librairies` ; le secret n'est affiché qu'une fois. Sur votre poste, votre nom d'utilisateur avec votre mot de passe ou votre secret CLI marche aussi.
@@ -46,6 +46,8 @@ Les motifs utilisent le nom interne des librairies :
 | npm `auth` | `pkg/npm/plain/auth` |
 | Python `my-lib` | `pkg/pypi/my-lib` |
 | Rust `my-lib` | `pkg/cargo/my-lib` |
+| PHP `my-team/my-lib` | `pkg/composer/my-team/my-lib` |
+| Go `github.com/My-Team/my-lib` | `pkg/go/github.com/my-team/my-lib` (en minuscules) |
 
 Tous les exemples lisent les identifiants dans l'environnement :
 
@@ -246,6 +248,60 @@ crates.io reste le registre par défaut, et seuls les crates marqués `registry 
 
 Une version retirée reste téléchargeable par les projets qui l'ont déjà dans leur lockfile. `cargo yank --undo` la remet, et le rôle pusher suffit pour les deux.
 
+## Composer
+
+Ceci couvre les packages Laravel, qui sont des packages Composer ordinaires. Composer n'a pas de commande pour publier, donc [`dockyard-cli`](https://github.com/KGMA74/dockyard/releases/latest) s'en charge. Depuis le dossier du package :
+
+```bash
+export DOCKYARD_SERVER=https://registry.example.com
+
+git tag v1.0.0
+dockyard-cli libraries publish .                   # la version est le tag du commit
+dockyard-cli libraries publish . --version 1.0.0   # ou donnez-la
+```
+
+C'est le dernier commit qui est publié, jamais un fichier absent de git. Comme avec Packagist, `export-ignore` dans `.gitattributes` écarte des fichiers. N'écrivez pas la version dans `composer.json`.
+
+**Installer** :
+
+```bash
+composer config --global http-basic.registry.example.com "$DOCKYARD_USER" "$DOCKYARD_TOKEN"
+composer config repositories.dockyard composer https://registry.example.com/composer
+composer require my-team/my-lib
+```
+
+La première ligne écrit dans votre compte, la deuxième dans `composer.json`, à commiter. Composer prend un package dans le premier dépôt qui l'a, et celui-ci passe avant Packagist : un package public du même nom ne peut pas prendre sa place.
+
+Les versions s'écrivent `1.2.0`, ou `1.2.0-rc.1` pour une préversion (`alpha`, `beta`, `rc`).
+
+## Go
+
+Go n'a pas non plus de commande pour publier. Depuis le dossier du module :
+
+```bash
+export DOCKYARD_SERVER=https://registry.example.com
+
+git tag v1.0.0
+dockyard-cli libraries publish .                   # la version est le tag du commit
+dockyard-cli libraries publish . --version v1.0.0  # ou donnez-la
+```
+
+Ici aussi, c'est le dernier commit qui est publié, sans `vendor/` ni les modules imbriqués. Le résultat est celui que Go construirait depuis git : `go.sum` reste le même, que le module vienne d'ici ou de son dépôt.
+
+**Installer** : les identifiants vont dans `~/.netrc`, sous la forme `machine registry.example.com`, `login` et `password` (voir [Python](#python)). Si l'adresse a un port, écrivez-le aussi. Puis :
+
+```bash
+go env -w GOPROXY=https://registry.example.com/go,https://proxy.golang.org,direct
+go env -w GONOSUMDB='github.com/my-team/*'
+
+go get github.com/my-team/my-lib@latest
+```
+
+- **`GONOSUMDB`** garde vos modules hors de la base publique de sommes de contrôle, qui ne peut pas les connaître.
+- **`GOPRIVATE` ne doit pas les couvrir** : il dit à Go d'éviter tous les proxys, celui-ci compris. S'il vous le faut, ajoutez `go env -w GONOPROXY=none`.
+- **HTTPS est obligatoire** : Go n'envoie pas d'identifiants en HTTP simple.
+- À partir de la v2, le chemin du module finit par `/v2`, comme Go le demande.
+
 ## GitHub Actions
 
 Enregistrez `DOCKYARD_USER` et `DOCKYARD_TOKEN` dans les secrets du dépôt, puis publiez à chaque tag de version :
@@ -265,7 +321,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: KGMA74/dockyard/.github/actions/publish@main   # à épingler sur un commit
         with:
-          format: gradle        # ou maven, npm, pypi, cargo
+          format: gradle        # ou maven, npm, pypi, cargo, composer, go
           username: ${{ secrets.DOCKYARD_USER }}
           token: ${{ secrets.DOCKYARD_TOKEN }}
 ```
@@ -289,14 +345,15 @@ Limitez-le à `refs/tags/v*` si seuls les tags de version doivent publier. Un ag
 
 | Entrée | |
 |---|---|
-| `format` | `gradle`, `maven`, `npm`, `pypi` ou `cargo` |
+| `format` | `gradle`, `maven`, `npm`, `pypi`, `cargo`, `composer` ou `go` |
 | `username`, `token` | Le compte robot, et son secret s'il en a un |
 | `audience` | Sans `token`, l'audience indiquée sur le robot |
-| `url` | L'adresse du registre, pour `pypi` seulement : les autres outils la lisent dans le projet |
+| `url` | L'adresse du registre, pour `pypi`, `composer` et `go` : les autres outils la lisent dans le projet |
+| `version` | Pour `composer` et `go`. Par défaut, le tag git |
 | `path` | Dossier du projet, `.` par défaut |
 | `npm-tag` | dist-tag npm ; par défaut `latest`, ou `next` pour une pré-version |
 
-Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`. Pour Python, elle envoie ce qui est dans `dist/`, ou le construit d'abord. Pour Cargo, le registre doit s'appeler `dockyard` dans `.cargo/config.toml`.
+Pour Maven, l'action fournit le `settings.xml` quand le projet n'en a pas ; l'`<id>` du dépôt doit alors être `dockyard`. Pour Python, elle envoie ce qui est dans `dist/`, ou le construit d'abord. Pour Cargo, le registre doit s'appeler `dockyard` dans `.cargo/config.toml`. Pour PHP et Go, elle télécharge `dockyard-cli` et le vérifie.
 
 ## Mettre en cache les registres publics
 
@@ -327,7 +384,7 @@ Pour Python, voir [plus haut](#python).
 
 Les librairies publiques et privées gardent volontairement des adresses séparées : quelqu'un qui publie un paquet public sous le nom d'une de vos librairies ne peut pas le faire entrer dans vos builds. Le cache refuse aussi toute librairie, et tout scope npm, publiés ici. N'importe quel compte peut le lire.
 
-Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé. crates.io n'est pas mis en cache : Cargo sépare de lui-même les deux registres.
+Les plugins Gradle viennent de leur propre portail, qui n'est pas mis en cache. `npm audit` n'est pas relayé. crates.io n'est pas mis en cache : Cargo sépare de lui-même les deux registres. Packagist et les modules Go non plus : Composer et Go cherchent d'eux-mêmes ici d'abord.
 
 ## Scanner les dépendances
 
@@ -336,6 +393,8 @@ Avec `SCAN_ENABLED=true`, un administrateur peut scanner une version depuis la p
 - **Maven, Gradle** : les dépendances déclarées dans le POM et celles qu'elles entraînent. Trivy lit leurs POM sur Maven Central ; avec `TRIVY_OFFLINE=true`, seules celles qui sont déclarées sont vérifiées. C'est aussi le cas, et le scan est marqué *Partiel*, quand Maven Central limite les requêtes.
 - **npm** : la version la plus basse que chaque plage de `package.json` accepte. `^4.17.0` est signalé si 4.17.0 est vulnérable, car le paquet permet de la garder : relevez la plage.
 - **Python, Cargo** : pareil, à partir des dépendances déclarées. Les extras, et les crates qui ne servent qu'aux tests, sont laissés de côté.
+- **Composer** : pareil, sans `require-dev`.
+- **Go** : les versions exactes de `go.mod`, y compris les indirectes.
 
 Le code de la librairie elle-même n'est pas analysé, et une librairie vulnérable n'est jamais bloquée. La règle qui bloque les pulls vaut pour les images.
 
@@ -368,6 +427,8 @@ Le code de la librairie elle-même n'est pas analysé, et une librairie vulnéra
 | Gradle refuse l'adresse | Le registre est servi en HTTP simple : passez en HTTPS, ou `isAllowInsecureProtocol = true` pour un essai local |
 | pip ignore l'adresse | Le registre est servi en HTTP simple : passez en HTTPS, ou `--trusted-host` pour un essai local |
 | pip ne trouve pas une dépendance publique | Seul l'index privé est configuré : activez le cache et ajoutez son adresse |
+| Go répond 401 | L'adresse est en HTTP, ou le port manque dans `~/.netrc` |
+| Go va sur GitHub au lieu de venir ici | `GOPRIVATE` couvre le module : voir [Go](#go) |
 | npm, pip ou Cargo télécharge depuis la mauvaise adresse | `PACKAGES_PUBLIC_URL` n'est pas l'adresse vue par les clients |
 
 ## Exploitation

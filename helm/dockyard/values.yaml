@@ -157,7 +157,7 @@ scan:
   insecureRegistry: true
 
 libraries:
-  # Maven, npm, PyPI and Cargo repositories, next to the images
+  # Maven, npm, PyPI, Cargo, Composer and Go repositories, next to the images
   # (registry.mode=embedded only). See LIBRARIES.md.
   # Before enabling: image names starting with "pkg/" become reserved.
   enabled: false

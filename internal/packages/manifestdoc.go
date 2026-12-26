@@ -14,7 +14,8 @@ import (
 const maxManifestDoc = 8 << 20
 
 // DependencyDocument returns what a version declares it depends on: its POM,
-// its package.json, or what stands for it (PypiMetadata, CargoEntry). The vulnerability scanner reads it.
+// its package.json or composer.json, or what stands for it (PypiMetadata,
+// CargoEntry, GoMetadata). The vulnerability scanner reads it.
 func (s *Service) DependencyDocument(repo, version string) ([]byte, error) {
 	files, err := s.db.PackageFiles(repo)
 	if err != nil {

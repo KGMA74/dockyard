@@ -72,7 +72,7 @@ export const keys = {
 export const useRepositories = () =>
   useQuery({ queryKey: keys.repositories, queryFn: getRepositories, select: data => data.repositories })
 
-/** Libraries (Maven, npm, PyPI, Cargo), and whether the feature is on. */
+/** Libraries (Maven, npm, PyPI, Cargo, Composer, Go), and whether the feature is on. */
 export const usePackages = () => useQuery({ queryKey: keys.packages, queryFn: getPackages })
 
 export const usePackageVersions = (repo: string) =>

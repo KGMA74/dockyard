@@ -1,4 +1,4 @@
-// Package packages stores and serves libraries (Maven, npm, PyPI, Cargo) next to the
+// Package packages stores and serves libraries (Maven, npm, PyPI, Cargo, Composer, Go) next to the
 // Docker images: one OCI manifest per version, in a repository under pkg/.
 // See manifest.go for the storage format and LIBRARIES.md for its use.
 package packages
@@ -74,7 +74,8 @@ type File struct {
 	Filename  string
 	MediaType string
 	Actor     string
-	Metadata  []byte // package.json for npm, else see PypiMetadata and CargoEntry
+	Metadata  []byte // package.json for npm, composer.json for Composer, else see
+	// PypiMetadata, CargoEntry and GoMetadata
 	// What the client announced, checked when set.
 	SHA256 string
 	Size   int64
@@ -356,6 +357,9 @@ func (s *Service) Reindex() (versions int, err error) {
 			metadata, err := s.metadata(m, format)
 			if err != nil {
 				return 0, fmt.Errorf("%s:%s: %w", repo, ref, err)
+			}
+			if title := m.Annotations[annTitle]; format == reference.FormatGo && strings.EqualFold(title, name) {
+				name = title // the repository has lost its capitals
 			}
 			versions++
 			for _, l := range m.Layers {

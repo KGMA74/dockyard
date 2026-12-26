@@ -19,3 +19,11 @@ func TestCargoLock(t *testing.T) {
 		t.Errorf("got %q, %v\nwant %q", got, err, want)
 	}
 }
+
+func TestComposerLock(t *testing.T) {
+	got, err := composerLock([]byte(`{"require":{"php":">=8.1","ext-json":"*","monolog/monolog":"^2.1 || ^3.0","psr/log":"1.1.4|2.0","guzzlehttp/guzzle":">=6.5,<8","any/thing":"*"},"require-dev":{"phpunit/phpunit":"^9"}}`))
+	want := `{"packages":[{"name":"guzzlehttp/guzzle","version":"6.5.0"},{"name":"monolog/monolog","version":"2.1.0"},{"name":"psr/log","version":"1.1.4"}],"packages-dev":[]}`
+	if err != nil || string(got) != want {
+		t.Errorf("got %s, %v\nwant %s", got, err, want)
+	}
+}

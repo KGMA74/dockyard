@@ -8,6 +8,8 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ### Added
 
+- PHP packages, those of Laravel included: installed with Composer, published from git with `dockyard-cli libraries publish .` or the GitHub Action. See [LIBRARIES.md](./LIBRARIES.md#composer).
+- Go modules: the server is a module proxy (`GOPROXY`), published to in the same way, with the checksums Go finds in git. See [LIBRARIES.md](./LIBRARIES.md#go).
 - `dockyard-cli libraries publish`: publish a Maven POM with its jars, an npm tarball or Python wheels and sdists, with a robot account, as in CI.
 - Robot accounts can be edited (description, role, repositories, expiry, sign-in rule), from the console or `PUT /api/admin/robots/:id`. Their name and secret stay.
 - A robot without a secret can serve several GitHub repositories: a claim of its rule takes a list of values, one of which must match.
