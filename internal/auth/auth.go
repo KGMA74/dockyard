@@ -95,6 +95,7 @@ type Manager struct {
 	// off. Swapped whole when an admin changes it from the console.
 	oidc     atomic.Pointer[oidcState]
 	ssoCodes loginCodes
+	devices  deviceLogins // CLI sign-ins waiting for approval
 	issuers  issuers // trusted by robots that have no secret
 	// oidcMu serializes configuration changes. oidcEnvManaged: the
 	// deployment set OIDC_ISSUER_URL (oidcEnvCfg) and the console may only

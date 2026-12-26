@@ -130,6 +130,26 @@
     "quota_warning": "Alerte quota",
     "package": "Librairie publiée"
   },
+  "cliLogin": {
+    "title": "Autoriser la ligne de commande ?",
+    "body": "dockyard-cli demande l'accès à votre compte. Vérifiez que votre terminal affiche bien ce code.",
+    "machine": "Machine",
+    "address": "Adresse IP",
+    "requested": "Demandé",
+    "account": "Votre compte",
+    "warning": "Si vous n'avez pas lancé cette commande, refusez : autoriser donne vos droits à cette machine.",
+    "approve": "Autoriser",
+    "refuse": "Refuser",
+    "approved": "Vous êtes connecté",
+    "approvedBody": "Retournez dans votre terminal. Cette session apparaît dans vos paramètres, où vous pouvez la fermer.",
+    "refused": "Accès refusé",
+    "refusedBody": "La commande s'arrête. Vous pouvez fermer cette page.",
+    "enterTitle": "Connecter la ligne de commande",
+    "enterBody": "Saisissez le code que dockyard-cli login affiche dans votre terminal.",
+    "code": "Code",
+    "continue": "Continuer",
+    "notFound": "Aucune connexion n'attend sous ce code. Il a peut-être expiré : relancez dockyard-cli login."
+  },
   "login": {
     "subtitle": "Registre d'artefacts",
     "heroTitle": "Ce que vos équipes construisent, chez vous",

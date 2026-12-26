@@ -41,6 +41,7 @@ export type Route =
   | { page: 'access' }
   | { page: 'integrations' }
   | { page: 'settings' }
+  | { page: 'cliLogin' }
   | { page: 'notFound' }
 
 export type PageId = Route['page']
@@ -56,6 +57,7 @@ const SIMPLE_PAGES: Record<string, PageId> = {
   '/access': 'access',
   '/integrations': 'integrations',
   '/settings': 'settings',
+  '/cli': 'cliLogin',
 }
 
 export function parseRoute(pathname: string): Route {

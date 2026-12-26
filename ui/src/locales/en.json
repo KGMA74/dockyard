@@ -130,6 +130,26 @@
     "quota_warning": "Quota warning",
     "package": "Library published"
   },
+  "cliLogin": {
+    "title": "Sign in on the command line?",
+    "body": "dockyard-cli asks for access to your account. Check that your terminal shows this code.",
+    "machine": "Machine",
+    "address": "IP address",
+    "requested": "Requested",
+    "account": "Your account",
+    "warning": "If you did not run this command, refuse: approving gives that machine your rights.",
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "approved": "You are signed in",
+    "approvedBody": "Go back to your terminal. This session is listed in Settings, where you can end it.",
+    "refused": "Access refused",
+    "refusedBody": "The command stops. You can close this page.",
+    "enterTitle": "Sign in on the command line",
+    "enterBody": "Type the code that dockyard-cli login shows in your terminal.",
+    "code": "Code",
+    "continue": "Continue",
+    "notFound": "No sign-in is waiting under this code. It may have expired: run dockyard-cli login again."
+  },
   "login": {
     "subtitle": "Artifact registry",
     "heroTitle": "What your teams build, on your own server",

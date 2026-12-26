@@ -299,6 +299,9 @@ func (s *Server) RegisterRoutes() http.Handler {
 	e.GET("/api/admin/auth/oidc/login", s.auth.OIDCLogin)
 	e.GET("/api/admin/auth/oidc/callback", s.auth.OIDCCallback)
 	e.POST("/api/admin/auth/oidc/exchange", s.auth.OIDCExchange, strictLimiter)
+	// `dockyard-cli login`: codes to approve in the console, then polling.
+	e.POST("/api/admin/auth/device", s.auth.StartDeviceLogin, strictLimiter)
+	e.POST("/api/admin/auth/device/token", s.auth.PollDeviceLogin)
 
 	// ── Admin API ─────────────────────────────────────────────────────────────
 	api := e.Group("/api/admin", s.auth.Middleware(), auditor.AdminMiddleware())
@@ -344,6 +347,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}
 	api.POST("/auth/password", s.auth.ChangePassword)
 	api.GET("/auth/me", s.auth.Me)
+	api.GET("/auth/device", s.auth.DeviceLogin)
+	api.POST("/auth/device/decision", s.auth.DecideDeviceLogin)
 	api.POST("/auth/cli-secret", s.auth.CreateCLISecret)
 	api.DELETE("/auth/cli-secret", s.auth.DeleteCLISecret)
 

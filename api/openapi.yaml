@@ -171,6 +171,93 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
 
+  /api/admin/auth/device:
+    post:
+      tags: [auth]
+      summary: Start a CLI sign-in
+      description: >
+        What `dockyard-cli login` calls: the short code is approved on the console's `/cli` page,
+        by an account signed in there in any way, while the CLI polls with the long one. Codes last
+        ten minutes.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client: { type: string, description: The machine's name, shown for approval }
+      responses:
+        "200":
+          description: The codes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_code: { type: string }
+                  user_code: { type: string, example: BCDF-GHJK }
+                  verification_path: { type: string, example: /cli?code=BCDF-GHJK }
+                  expires_in: { type: integer }
+                  interval: { type: integer, description: Seconds between two polls }
+        "503": { description: Too many sign-ins are waiting }
+    get:
+      tags: [auth]
+      summary: The CLI sign-in waiting under a code
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_code: { type: string }
+                  client: { type: string }
+                  ip: { type: string }
+                  created_at: { type: string, format: date-time }
+        "404": { description: Unknown, expired or already answered }
+
+  /api/admin/auth/device/decision:
+    post:
+      tags: [auth]
+      summary: Approve or refuse a CLI sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, approve]
+              properties:
+                code: { type: string }
+                approve: { type: boolean }
+      responses:
+        "200": { description: Recorded }
+        "404": { description: Unknown, expired or already answered }
+
+  /api/admin/auth/device/token:
+    post:
+      tags: [auth]
+      summary: Poll a CLI sign-in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_code]
+              properties:
+                device_code: { type: string }
+      responses:
+        "200": { description: "Approved: the session, given out once" }
+        "202": { description: Not answered yet }
+        "403": { description: Refused }
+        "410": { description: Unknown or expired }
+
   /api/admin/auth/cli-secret:
     post:
       tags: [auth]

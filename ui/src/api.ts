@@ -371,6 +371,23 @@ export async function getMe(): Promise<UserInfo> {
   return req('/auth/me')
 }
 
+export interface CLILogin {
+  user_code: string
+  /** The machine's name, as it says. */
+  client: string
+  ip: string
+  created_at: string
+}
+
+/** A `dockyard-cli login` waiting for approval under this code. */
+export async function getCLILogin(code: string): Promise<CLILogin> {
+  return req(`/auth/device?code=${encodeURIComponent(code)}`)
+}
+
+export async function decideCLILogin(code: string, approve: boolean): Promise<void> {
+  await req('/auth/device/decision', { method: 'POST', body: JSON.stringify({ code, approve }) })
+}
+
 export async function createCLISecret(): Promise<{ username: string; secret: string }> {
   return req('/auth/cli-secret', { method: 'POST' })
 }
