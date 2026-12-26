@@ -448,6 +448,7 @@
       "deleteSigningPolicy": "Deleted a signing override",
       "createRobot": "Created a robot account",
       "rotateRobot": "Issued a new robot secret",
+      "updateRobot": "Edited a robot account",
       "deleteRobot": "Deleted a robot account",
       "pull-blocked": "Pull blocked by policy",
       "updateVulnPolicy": "Changed the vulnerability policy",
@@ -594,7 +595,7 @@
   },
   "security": {
     "title": "Security",
-    "description": "Known vulnerabilities in the images stored here, and which repositories require signed pushes."
+    "description": "Known vulnerabilities in the images and libraries stored here, and which repositories require signed pushes."
   },
   "scans": {
     "title": "Vulnerability scans",
@@ -604,7 +605,7 @@
     "onPush": "On push",
     "scanned": "Scanned",
     "emptyTitle": "No scan yet",
-    "emptyBody": "Open an image and choose “Scan now” to check it against the Trivy vulnerability database.",
+    "emptyBody": "Open an image or a library and choose “Scan now” to check it against the Trivy vulnerability database.",
     "disabledTitle": "Vulnerability scanning is turned off",
     "disabledPrefix": "Set",
     "disabledSuffix": "on the server and restart it to scan images with the bundled Trivy."

@@ -134,8 +134,10 @@ func (h *OverviewHandler) Get(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"images": images, "cves": cves, "cve_count": total})
 }
 
-// stillPresent drops the scans of images deleted since: a scan outlives its
-// image in the database, but a list of what to fix should not.
+// stillPresent keeps the scans of what is there now: an image deleted since
+// is gone, and so is the old digest of a tag that moved (latest pushed
+// again). Its scan outlives it in the database, but a list of what to fix
+// is about what a pull of that tag gets today.
 func (h *OverviewHandler) stillPresent(scans []*store.ScanResult) []*store.ScanResult {
 	if h.resolver == nil {
 		return scans
@@ -149,8 +151,13 @@ func (h *OverviewHandler) stillPresent(scans []*store.ScanResult) []*store.ScanR
 		go func(i int, sc *store.ScanResult) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			_, _, err := h.resolver.GetManifest(sc.Name, sc.Digest)
-			present[i] = err == nil
+			if reference.IsDigest(sc.Reference) || sc.Reference == "" {
+				_, _, err := h.resolver.GetManifest(sc.Name, sc.Digest)
+				present[i] = err == nil
+				return
+			}
+			_, digest, err := h.resolver.GetManifest(sc.Name, sc.Reference)
+			present[i] = err == nil && digest == sc.Digest
 		}(i, sc)
 	}
 	wg.Wait()

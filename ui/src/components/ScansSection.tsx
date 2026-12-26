@@ -3,9 +3,9 @@ import { FileSearch, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ScanResult } from '@/api'
 import { useScans } from '@/lib/queries'
-import { repoLabel } from '@/lib/libraries'
+import { libraryFormat, repoLabel } from '@/lib/libraries'
 import { Link, repoHref } from '@/lib/router'
-import { Digest, EmptyState, Panel, QueryPanel, RowAction, Section, Timestamp } from './kit'
+import { Digest, EmptyState, Panel, QueryPanel, RowAction, Section, StatusBadge, Timestamp } from './kit'
 import { ScanStatusBadge, SeverityCounts } from './ScanBadges'
 import VulnerabilityReport from './VulnerabilityReport'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -38,7 +38,7 @@ export default function ScansSection() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4">{t('columns.image')}</TableHead>
+                  <TableHead className="px-4">{t('vulnPage.image')}</TableHead>
                   <TableHead className="hidden lg:table-cell">{t('columns.digest')}</TableHead>
                   <TableHead>{t('scans.findings')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('scans.requestedBy')}</TableHead>
@@ -50,13 +50,17 @@ export default function ScansSection() {
                 {data.scans.map(scan => {
                   // `reference` is whatever the scan was requested with; only a tag makes a useful link.
                   const tag = scan.reference.startsWith('sha256:') ? undefined : scan.reference
+                  const format = libraryFormat(scan.name)
                   return (
                     <TableRow key={scan.id}>
                       <TableCell className="max-w-64 px-4">
-                        <Link to={repoHref(scan.name, tag)} className="block truncate font-mono text-[13px] hover:underline">
-                          {repoLabel(scan.name)}
-                          {tag && <span className="text-muted-foreground">:{tag}</span>}
-                        </Link>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <Link to={repoHref(scan.name, tag)} className="block truncate font-mono text-[13px] hover:underline">
+                            {repoLabel(scan.name)}
+                            {tag && <span className="text-muted-foreground">:{tag}</span>}
+                          </Link>
+                          {format && <StatusBadge>{t(`guide.tools.${format}`)}</StatusBadge>}
+                        </span>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
                         <Digest value={scan.digest} />

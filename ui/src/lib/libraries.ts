@@ -17,6 +17,14 @@ export function libraryName(repo: string): string | null {
   return null
 }
 
+/** The ecosystem of the library stored in `repo`; null for an image. Two
+ *  formats can share a name (flowpay in Rust and in Python): the views
+ *  that mix them show it. */
+export function libraryFormat(repo: string): LibraryFormat | null {
+  if (libraryName(repo) === null) return null
+  return repo.split('/')[1] as LibraryFormat
+}
+
 /** A repository as people know it: libraries by their own name. */
 export function repoLabel(repo: string): string {
   return libraryName(repo) ?? repo
