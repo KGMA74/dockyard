@@ -28,11 +28,38 @@ type Robot struct {
 }
 
 // RobotIdentity says whose tokens open a robot account. Claim values may use
-// * as a wildcard; every claim must match.
+// * as a wildcard; every claim must match one of its values.
 type RobotIdentity struct {
-	Issuer   string            `json:"issuer"`
-	Audience string            `json:"audience"`
-	Claims   map[string]string `json:"claims"`
+	Issuer   string                 `json:"issuer"`
+	Audience string                 `json:"audience"`
+	Claims   map[string]ClaimValues `json:"claims"`
+}
+
+// ClaimValues are the accepted values of one claim: one robot can serve
+// several GitHub repositories, or several refs of one. It reads a string,
+// as rules were first written, or a list; one value is written back as a
+// string, so older rules and clients read the same.
+type ClaimValues []string
+
+func (v *ClaimValues) UnmarshalJSON(raw []byte) error {
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		*v = ClaimValues{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return errors.New("a claim value is a string or a list of strings")
+	}
+	*v = many
+	return nil
+}
+
+func (v ClaimValues) MarshalJSON() ([]byte, error) {
+	if len(v) == 1 {
+		return json.Marshal(v[0])
+	}
+	return json.Marshal([]string(v))
 }
 
 // Expired reports whether the robot's expiry date has passed.
@@ -112,6 +139,48 @@ func (s *Store) RobotByName(name string) (*Robot, error) {
 func (s *Store) RotateRobotSecret(id int64, secretHash string, expiresAt *time.Time) error {
 	return s.execOnRobot(`UPDATE robots SET secret_hash = ?, expires_at = ? WHERE id = ?`,
 		secretHash, formatExpiry(expiresAt), id)
+}
+
+// RobotUpdate is what can change on an existing robot. Its name cannot: it
+// is the username its users already have in their configuration.
+type RobotUpdate struct {
+	Description  string
+	Role         string
+	RepoPatterns []string
+	// SetExpiry replaces the expiry with ExpiresAt (nil: never); without it
+	// the expiry is left alone.
+	SetExpiry bool
+	ExpiresAt *time.Time
+	// Identity replaces the rule of a robot without a secret; nil keeps it.
+	Identity *RobotIdentity
+}
+
+// UpdateRobot applies u in one statement: a robot is never half edited.
+func (s *Store) UpdateRobot(id int64, u RobotUpdate) error {
+	if u.Role != RolePusher && u.Role != RoleReader {
+		return fmt.Errorf("invalid robot role %q", u.Role)
+	}
+	patterns, err := marshalPatterns(u.RepoPatterns)
+	if err != nil {
+		return err
+	}
+	query := `UPDATE robots SET description = ?, role = ?, repo_patterns = ?`
+	args := []any{u.Description, u.Role, patterns}
+	if u.SetExpiry {
+		query += `, expires_at = ?`
+		args = append(args, formatExpiry(u.ExpiresAt))
+	}
+	if u.Identity != nil {
+		raw, err := json.Marshal(u.Identity)
+		if err != nil {
+			return err
+		}
+		// Only on a robot that already has one: a secret is never dropped
+		// by an edit.
+		query += `, identity = CASE WHEN identity != '' THEN ? ELSE identity END`
+		args = append(args, string(raw))
+	}
+	return s.execOnRobot(query+` WHERE id = ?`, append(args, id)...)
 }
 
 func (s *Store) DeleteRobot(id int64) error {

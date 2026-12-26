@@ -727,7 +727,8 @@ export interface RobotInfo {
 export interface RobotIdentity {
   issuer: string
   audience: string
-  claims: Record<string, string>
+  /** One value, or several of which one must match (a robot for several repositories). */
+  claims: Record<string, string | string[]>
 }
 
 /** Returned on creation and rotation only — the secret is never shown again. */
@@ -752,6 +753,15 @@ export async function createRobot(robot: {
 
 export async function rotateRobotSecret(id: number, expiresInDays: number): Promise<RobotWithSecret> {
   return req(`/robots/${id}/secret`, { method: 'POST', body: JSON.stringify({ expires_in_days: expiresInDays }) })
+}
+
+/** Name and secret stay: the pipelines using the robot keep working with its new rights.
+ *  Without expires_in_days the expiry does not move. */
+export async function updateRobot(
+  id: number,
+  robot: { description: string; role: RobotRole; repo_patterns: string[]; expires_in_days?: number; identity?: RobotIdentity },
+): Promise<RobotInfo> {
+  return req(`/robots/${id}`, { method: 'PUT', body: JSON.stringify(robot) })
 }
 
 export async function deleteRobot(id: number): Promise<void> {

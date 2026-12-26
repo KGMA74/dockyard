@@ -468,6 +468,10 @@ func RunBackendContract(t *testing.T, newBackend func(t *testing.T) storage.Back
 		if err := b.PutManifest("stats/app", "v1", Digest(manifest), manifest); err != nil {
 			t.Fatalf("PutManifest: %v", err)
 		}
+		// A library is stored as a repository too, but is not one to count.
+		if err := b.PutManifest("pkg/maven/com/example/auth", "1.0.0", Digest(manifest), manifest); err != nil {
+			t.Fatalf("PutManifest: %v", err)
+		}
 		stats, err := b.Stats()
 		if err != nil {
 			t.Fatalf("Stats: %v", err)
@@ -479,7 +483,7 @@ func RunBackendContract(t *testing.T, newBackend func(t *testing.T) storage.Back
 			t.Errorf("TotalSize = %d, want %d", stats.TotalSize, len(blob))
 		}
 		if stats.RepoCount != 1 {
-			t.Errorf("RepoCount = %d, want 1", stats.RepoCount)
+			t.Errorf("RepoCount = %d, want 1: libraries are not image repositories", stats.RepoCount)
 		}
 	})
 

@@ -15,9 +15,11 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"dockyard/internal/events"
+	"dockyard/internal/reference"
 	"dockyard/internal/store"
 )
 
@@ -173,6 +175,7 @@ func wrapText(payload, key string) string {
 	var ev struct {
 		Type  string `json:"type"`
 		Name  string `json:"name"`
+		Repo  string `json:"repo"`
 		Tag   string `json:"tag"`
 		Actor string `json:"actor"`
 	}
@@ -181,10 +184,22 @@ func wrapText(payload, key string) string {
 	if ev.Tag != "" {
 		ref += ":" + ev.Tag
 	}
+	// Two formats can share a library name: say which one was published.
+	if format, ok := libraryFormat(ev.Repo); ev.Type == "package" && ok {
+		ref += " (" + format + ")"
+	}
 	msg := fmt.Sprintf("Dockyard: %s %s", ev.Type, ref)
 	if ev.Actor != "" {
 		msg += " by " + ev.Actor
 	}
 	out, _ := json.Marshal(map[string]string{key: msg})
 	return string(out)
+}
+
+// libraryFormat reads maven, npm, pypi or cargo from pkg/<format>/….
+func libraryFormat(repo string) (string, bool) {
+	if !reference.IsPackageRepo(repo) {
+		return "", false
+	}
+	return strings.Split(repo, "/")[1], true
 }

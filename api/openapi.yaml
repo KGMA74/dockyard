@@ -334,6 +334,31 @@ paths:
   /api/admin/robots/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [users]
+      summary: Edit a robot account (admin only)
+      description: Its name and secret stay, so the pipelines using it keep working with the new rights. The identity of a robot that signs in with a secret cannot be set here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                description: { type: string, maxLength: 200 }
+                role: { type: string, enum: [pusher, reader] }
+                repo_patterns: { type: array, items: { type: string } }
+                expires_in_days: { type: integer, minimum: 0, maximum: 3650, description: "Absent: the expiry does not move. 0: never." }
+                identity: { $ref: "#/components/schemas/RobotIdentity" }
+      responses:
+        "200":
+          description: The robot as saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Robot" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { description: Robot not found }
     delete:
       tags: [users]
       summary: Delete a robot account (admin only)
@@ -1809,8 +1834,11 @@ components:
         audience: { type: string, description: "The aud the token must be made for" }
         claims:
           type: object
-          description: Claims the token must carry, all of them. A value may use * but not start with it.
-          additionalProperties: { type: string }
+          description: Claims the token must carry, all of them. A claim takes one value or a list of which one must match (a robot for several repositories). A value may use * but not start with it.
+          additionalProperties:
+            oneOf:
+              - { type: string }
+              - { type: array, items: { type: string }, minItems: 1, maxItems: 20 }
 
     RobotWithSecret:
       allOf:

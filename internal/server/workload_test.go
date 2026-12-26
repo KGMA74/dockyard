@@ -33,7 +33,7 @@ func TestRobotSignsInWithATokenOfItsPlatform(t *testing.T) {
 	l := newLibServer(t, nil)
 	idp, stranger := newFakeIdP(t), newFakeIdP(t)
 	identity := store.RobotIdentity{Issuer: idp.server.URL, Audience: "https://registry.test",
-		Claims: map[string]string{"repository": "KGMA74/flowpay", "ref": "refs/tags/v*"}}
+		Claims: map[string]store.ClaimValues{"repository": {"KGMA74/flowpay", "KGMA74/thil-gate"}, "ref": {"refs/tags/v*"}}}
 	if err := auth.CheckIdentity(&identity); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +59,7 @@ func TestRobotSignsInWithATokenOfItsPlatform(t *testing.T) {
 	}{
 		{"its own pipeline", idp.workloadToken(good), http.StatusOK},
 		{"one of several audiences", idp.workloadToken(with("aud", []string{"other", "https://registry.test"})), http.StatusOK},
+		{"its other repository", idp.workloadToken(with("repository", "KGMA74/thil-gate")), http.StatusOK},
 		{"another repository", idp.workloadToken(with("repository", "KGMA74/flowpay-evil")), http.StatusUnauthorized},
 		{"a branch", idp.workloadToken(with("ref", "refs/heads/main")), http.StatusUnauthorized},
 		{"no repository", idp.workloadToken(with("repository", nil)), http.StatusUnauthorized},
@@ -83,18 +84,21 @@ func TestRobotSignsInWithATokenOfItsPlatform(t *testing.T) {
 
 func TestIdentityRulesThatTrustEveryoneAreRefused(t *testing.T) {
 	ok := func() store.RobotIdentity {
-		return store.RobotIdentity{Issuer: "https://token.actions.githubusercontent.com", Audience: "a", Claims: map[string]string{"repository": "me/x"}}
+		return store.RobotIdentity{Issuer: "https://token.actions.githubusercontent.com", Audience: "a", Claims: map[string]store.ClaimValues{"repository": {"me/x"}}}
 	}
 	id := ok()
 	if err := auth.CheckIdentity(&id); err != nil {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*store.RobotIdentity){
-		"no claims":      func(i *store.RobotIdentity) { i.Claims = nil },
-		"wildcard claim": func(i *store.RobotIdentity) { i.Claims["repository"] = "*" },
-		"leading star":   func(i *store.RobotIdentity) { i.Claims["repository"] = "*/x" },
-		"no audience":    func(i *store.RobotIdentity) { i.Audience = " " },
-		"plain http":     func(i *store.RobotIdentity) { i.Issuer = "http://idp.example.com" },
+		"no claims":       func(i *store.RobotIdentity) { i.Claims = nil },
+		"wildcard claim":  func(i *store.RobotIdentity) { i.Claims["repository"] = store.ClaimValues{"*"} },
+		"leading star":    func(i *store.RobotIdentity) { i.Claims["repository"] = store.ClaimValues{"*/x"} },
+		"star among many": func(i *store.RobotIdentity) { i.Claims["repository"] = store.ClaimValues{"me/x", "*"} },
+		"no value":        func(i *store.RobotIdentity) { i.Claims["repository"] = store.ClaimValues{} },
+		"empty value":     func(i *store.RobotIdentity) { i.Claims["repository"] = store.ClaimValues{"me/x", " "} },
+		"no audience":     func(i *store.RobotIdentity) { i.Audience = " " },
+		"plain http":      func(i *store.RobotIdentity) { i.Issuer = "http://idp.example.com" },
 	} {
 		id := ok()
 		change(&id)

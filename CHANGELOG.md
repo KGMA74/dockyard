@@ -4,6 +4,29 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 
 ## Unreleased
 
+## 0.11.2 - 2026-12-26
+
+### Added
+
+- `dockyard-cli libraries publish`: publish a Maven POM with its jars, an npm tarball or Python wheels and sdists, with a robot account, as in CI.
+- Robot accounts can be edited (description, role, repositories, expiry, sign-in rule), from the console or `PUT /api/admin/robots/:id`. Their name and secret stay.
+- A robot without a secret can serve several GitHub repositories: a claim of its rule takes a list of values, one of which must match.
+- `dockyard-cli libraries versions` and `dockyard-cli scans` (`list`, `show`, `run --wait --fail-on`, `report --format json|csv|pdf`), for images and libraries alike. Libraries are named as their build tool names them: `com.example:auth`, `@team/auth`, `pypi:my-lib`.
+
+### Fixed
+
+- Vulnerabilities, by risk: a tag pushed again (latest) showed once per digest it ever had. Only the scan of the digest the tag points to now counts.
+- Largest repositories showed 0 B for multi-platform images: their size is now that of their platforms, a shared layer counted once.
+- On S3, the repository count included libraries (local storage already left them out).
+- Activity: creating, editing, rotating or deleting a robot account, and creating a user, now name the account instead of "—".
+- The scans list and the vulnerabilities page show the format of a library: two formats can share a name. Their texts and columns speak of images and libraries.
+- The storage trend ends on today's size, not on the last sample (taken every 6 hours).
+- Chat webhooks (Slack, Discord) say which format a published library is in.
+
+### Changed
+
+- Long forms in the console keep their title and buttons in view and scroll their fields. The new user and new robot account forms are wider, with fields side by side.
+
 ## 0.11.1 - 2026-12-25
 
 ### Added

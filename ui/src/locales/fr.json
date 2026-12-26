@@ -448,6 +448,7 @@
       "deleteSigningPolicy": "A supprimé une exception de signature",
       "createRobot": "A créé un compte robot",
       "rotateRobot": "A renouvelé le secret d'un compte robot",
+      "updateRobot": "A modifié un compte robot",
       "deleteRobot": "A supprimé un compte robot",
       "pull-blocked": "Pull bloqué par la politique",
       "updateVulnPolicy": "A modifié la politique de vulnérabilités",
@@ -594,7 +595,7 @@
   },
   "security": {
     "title": "Sécurité",
-    "description": "Vulnérabilités connues dans les images stockées ici, et dépôts qui exigent des pushs signés."
+    "description": "Vulnérabilités connues dans les images et les librairies stockées ici, et dépôts qui exigent des pushs signés."
   },
   "scans": {
     "title": "Scans de vulnérabilités",
@@ -604,7 +605,7 @@
     "onPush": "Au push",
     "scanned": "Scanné",
     "emptyTitle": "Aucun scan pour l'instant",
-    "emptyBody": "Ouvrez une image et choisissez « Scanner » pour la confronter à la base de vulnérabilités Trivy.",
+    "emptyBody": "Ouvrez une image ou une librairie et choisissez « Scanner » pour la confronter à la base de vulnérabilités Trivy.",
     "disabledTitle": "Le scan de vulnérabilités est désactivé",
     "disabledPrefix": "Définissez",
     "disabledSuffix": "sur le serveur puis redémarrez-le pour scanner les images avec le Trivy embarqué."
@@ -806,6 +807,13 @@
     "done": "J'ai copié le secret",
     "rotate": "Générer un nouveau secret",
     "rotateNamed": "Nouveau secret pour {{name}}",
+    "editNamed": "Modifier {{name}}",
+    "editTitle": "Modifier {{name}}",
+    "editIntro": "Son nom d'utilisateur {{username}} et son secret restent : les pipelines qui l'utilisent continuent de fonctionner, avec les nouveaux droits.",
+    "saved": "Compte robot {{name}} enregistré",
+    "expiresKeep": "Garder : {{date}}",
+    "expiresKeepNever": "Garder : jamais",
+    "githubRepositoryHint": "Un ou plusieurs, séparés par des virgules : un jeton de n'importe lequel ouvre le compte.",
     "rotateTitle": "Nouveau secret pour {{name}} ?",
     "rotateBody": "Le secret actuel cesse de fonctionner immédiatement : mettez à jour la CI qui l'utilise.",
     "delete": "Supprimer le compte robot",

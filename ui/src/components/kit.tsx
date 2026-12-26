@@ -710,6 +710,7 @@ export function FormDialog({
   children,
   className,
   canSubmit = true,
+  wide = false,
 }: {
   title: string
   description?: React.ReactNode
@@ -719,6 +720,9 @@ export function FormDialog({
   children: React.ReactNode
   className?: string
   canSubmit?: boolean
+  /** A form with many fields: a wider dialog, fields side by side. A field
+   *  that needs the whole width takes className="sm:col-span-2". */
+  wide?: boolean
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -739,21 +743,27 @@ export function FormDialog({
 
   return (
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>
-      {/* A long form scrolls inside the dialog: centred, it would otherwise lose
-          its title and its buttons off a short screen. */}
-      <DialogContent className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md', className)}>
-        <form onSubmit={submit} className="grid gap-4">
-          <DialogHeader>
+      {/* The title and the buttons stay put; only the fields scroll. Centred,
+          a long form would otherwise lose both off a short screen. */}
+      <DialogContent
+        data-testid="form-dialog"
+        className={cn('flex max-h-[min(85dvh,calc(100dvh-2rem))] flex-col overflow-hidden', wide ? 'sm:max-w-2xl' : 'sm:max-w-md', className)}
+      >
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-4">
+          <DialogHeader className="shrink-0 pr-6">
             <DialogTitle className="text-sm">{title}</DialogTitle>
             {description && <DialogDescription className="text-pretty">{description}</DialogDescription>}
           </DialogHeader>
-          <div className="grid gap-3">{children}</div>
-          {error && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {error}
-            </p>
-          )}
-          <DialogFooter>
+          {/* -mx/px: focus rings are not clipped by the scroll box. */}
+          <div data-testid="form-dialog-body" className="-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-0.5">
+            <div className={cn('grid gap-3', wide && 'sm:grid-cols-2 sm:items-start sm:gap-x-4')}>{children}</div>
+            {error && (
+              <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="shrink-0">
             <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
               {t('common.cancel')}
             </Button>

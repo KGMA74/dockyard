@@ -81,6 +81,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
       onSubmit={submit}
       onClose={onClose}
       canSubmit={username.trim() !== '' && password.length >= MIN_PASSWORD}
+      wide
     >
       <Field label={t('fields.username')}>
         {ids => <Input {...ids} value={username} onChange={e => setUsername(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} required />}
