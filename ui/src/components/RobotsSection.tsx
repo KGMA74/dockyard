@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bot, Fingerprint, KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { Bot, Fingerprint, KeyRound, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -7,6 +7,7 @@ import {
   deleteRobot,
   registryHost,
   rotateRobotSecret,
+  updateRobot,
   type RobotIdentity,
   type RobotInfo,
   type RobotRole,
@@ -64,13 +65,49 @@ const GITHUB_REPOSITORY = /^[\w.-]+\/[\w.-]+$/
 
 type SignIn = 'secret' | 'github' | 'oidc'
 
-/** "azp=agent-deploy, groups=ci" → { azp: 'agent-deploy', groups: 'ci' } */
-function parseClaims(raw: string): Record<string, string> {
-  return Object.fromEntries(
-    splitList(raw)
-      .map(item => [item.slice(0, item.indexOf('=')).trim(), item.slice(item.indexOf('=') + 1).trim()])
-      .filter(([name, value]) => name && value),
-  )
+/** "azp=agent-deploy, groups=ci, groups=ops" → { azp: 'agent-deploy', groups: ['ci', 'ops'] }:
+ *  a claim named twice accepts either value. */
+function parseClaims(raw: string): Record<string, string | string[]> {
+  const claims: Record<string, string[]> = {}
+  for (const item of splitList(raw)) {
+    const name = item.slice(0, item.indexOf('=')).trim()
+    const value = item.slice(item.indexOf('=') + 1).trim()
+    if (name && value) (claims[name] ??= []).push(value)
+  }
+  return Object.fromEntries(Object.entries(claims).map(([name, values]) => [name, oneOrMany(values)]))
+}
+
+/** The server takes one value as a string, several as a list. */
+function oneOrMany(values: string[]): string | string[] {
+  return values.length === 1 ? values[0] : values
+}
+
+function claimValues(value: string | string[] | undefined): string[] {
+  if (value === undefined) return []
+  return Array.isArray(value) ? value : [value]
+}
+
+/** The reverse of parseClaims, to edit a rule. */
+function formatClaims(claims: Record<string, string | string[]>): string {
+  return Object.entries(claims)
+    .flatMap(([name, value]) => claimValues(value).map(v => `${name}=${v}`))
+    .join(', ')
+}
+
+/** The GitHub part of a rule: repositories, and refs (empty: any). */
+function githubIdentity(audience: string, repositories: string, refs: string): RobotIdentity {
+  const repos = splitList(repositories)
+  const refList = splitList(refs)
+  return {
+    issuer: GITHUB_ISSUER,
+    audience,
+    claims: { repository: oneOrMany(repos), ...(refList.length > 0 && { ref: oneOrMany(refList) }) },
+  }
+}
+
+function githubOk(repositories: string): boolean {
+  const repos = splitList(repositories)
+  return repos.length > 0 && repos.every(repo => GITHUB_REPOSITORY.test(repo))
 }
 
 function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (robot: RobotWithSecret) => void }) {
@@ -91,13 +128,13 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
   const nameOk = NAME_PATTERN.test(name) && name.length <= 64
   let identity: RobotIdentity | undefined
   if (signIn === 'github') {
-    identity = { issuer: GITHUB_ISSUER, audience, claims: { repository: repository.trim(), ...(ref.trim() && { ref: ref.trim() }) } }
+    identity = githubIdentity(audience, repository, ref)
   } else if (signIn === 'oidc') {
     identity = { issuer: issuer.trim(), audience, claims: parseClaims(claims) }
   }
   const identityOk =
     !identity ||
-    (audience.trim() !== '' && (signIn === 'github' ? GITHUB_REPOSITORY.test(repository.trim()) : issuer.trim() !== '' && Object.keys(identity.claims).length > 0))
+    (audience.trim() !== '' && (signIn === 'github' ? githubOk(repository) : issuer.trim() !== '' && Object.keys(identity.claims).length > 0))
 
   return (
     <FormDialog
@@ -176,8 +213,8 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <LifetimeField value={lifetime} onChange={setLifetime} hint={signIn === 'secret' ? undefined : t('robots.expiresHintIdentity')} />
       {signIn === 'github' && (
         <>
-          <Field label={t('robots.githubRepository')}>
-            {ids => <Input {...ids} value={repository} onChange={e => setRepository(e.target.value)} placeholder="KGMA74/flowpay" className="font-mono" autoComplete="off" spellCheck={false} required />}
+          <Field label={t('robots.githubRepository')} hint={t('robots.githubRepositoryHint')}>
+            {ids => <Input {...ids} value={repository} onChange={e => setRepository(e.target.value)} placeholder="KGMA74/flowpay, KGMA74/thil-gate" className="font-mono" autoComplete="off" spellCheck={false} required />}
           </Field>
           <Field label={t('robots.githubRef')} hint={t('robots.githubRefHint')} optional>
             {ids => <Input {...ids} value={ref} onChange={e => setRef(e.target.value)} placeholder="refs/tags/v*" className="font-mono" autoComplete="off" spellCheck={false} />}
@@ -198,6 +235,114 @@ function CreateRobotDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         <Field label={t('robots.audience')} hint={t('robots.audienceHint')} className="sm:col-span-2">
           {ids => <Input {...ids} value={audience} onChange={e => setAudience(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
         </Field>
+      )}
+    </FormDialog>
+  )
+}
+
+const KEEP_EXPIRY = -1
+
+/** Everything but the name and the secret, which the robot's users already hold. */
+function EditRobotDialog({ robot, onClose }: { robot: RobotInfo; onClose: () => void }) {
+  const { t } = useTranslation()
+  const invalidate = useInvalidate()
+  const identity = robot.identity
+  const github = identity?.issuer === GITHUB_ISSUER
+  const [description, setDescription] = useState(robot.description)
+  const [role, setRole] = useState<RobotRole>(robot.role)
+  const [patterns, setPatterns] = useState(robot.repo_patterns.join(', '))
+  const [lifetime, setLifetime] = useState(KEEP_EXPIRY)
+  const [audience, setAudience] = useState(identity?.audience ?? '')
+  const [repositories, setRepositories] = useState(claimValues(identity?.claims.repository).join(', '))
+  const [refs, setRefs] = useState(claimValues(identity?.claims.ref).join(', '))
+  const [issuer, setIssuer] = useState(identity?.issuer ?? '')
+  const [claims, setClaims] = useState(identity ? formatClaims(identity.claims) : '')
+
+  // Claims of a GitHub rule other than repository and ref are kept as they are.
+  let next: RobotIdentity | undefined
+  if (identity && github) {
+    const rest = Object.fromEntries(Object.entries(identity.claims).filter(([name]) => name !== 'repository' && name !== 'ref'))
+    const rule = githubIdentity(audience.trim(), repositories, refs)
+    next = { ...rule, claims: { ...rest, ...rule.claims } }
+  } else if (identity) {
+    next = { issuer: issuer.trim(), audience: audience.trim(), claims: parseClaims(claims) }
+  }
+  const identityOk = !next || (next.audience !== '' && (github ? githubOk(repositories) : next.issuer !== '' && Object.keys(next.claims).length > 0))
+
+  return (
+    <FormDialog
+      title={t('robots.editTitle', { name: robot.name })}
+      description={t('robots.editIntro', { username: robot.username })}
+      submitLabel={t('common.save')}
+      onSubmit={async () => {
+        await updateRobot(robot.id, {
+          description: description.trim(),
+          role,
+          repo_patterns: splitList(patterns),
+          ...(lifetime !== KEEP_EXPIRY && { expires_in_days: lifetime }),
+          ...(next && { identity: next }),
+        })
+        toast.success(t('robots.saved', { name: robot.name }))
+        await invalidate(keys.robots)
+        onClose()
+      }}
+      onClose={onClose}
+      canSubmit={identityOk}
+      wide
+    >
+      <Field label={t('robots.descriptionField')} optional className="sm:col-span-2">
+        {ids => <Input {...ids} value={description} onChange={e => setDescription(e.target.value)} placeholder={t('robots.descriptionPlaceholder')} maxLength={200} />}
+      </Field>
+      <Field label={t('access.role')} hint={t(`robots.roleHint_${role}`)}>
+        {ids => (
+          <NativeSelect {...ids} value={role} onChange={e => setRole(e.target.value as RobotRole)}>
+            {ROBOT_ROLES.map(item => (
+              <option key={item} value={item}>
+                {t(`roles.${item}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+      <Field label={t('access.repositories')} hint={t('robots.repositoriesHint')} optional>
+        {ids => <Input {...ids} value={patterns} onChange={e => setPatterns(e.target.value)} placeholder="team-a/*" className="font-mono" />}
+      </Field>
+      <Field label={t('robots.expires')} hint={t(identity ? 'robots.expiresHintIdentity' : 'robots.expiresHint')}>
+        {ids => (
+          <NativeSelect {...ids} value={lifetime} onChange={e => setLifetime(Number(e.target.value))}>
+            <option value={KEEP_EXPIRY}>{robot.expires_at ? t('robots.expiresKeep', { date: new Date(robot.expires_at).toLocaleDateString() }) : t('robots.expiresKeepNever')}</option>
+            {LIFETIMES.map(days => (
+              <option key={days} value={days}>
+                {days === 0 ? t('robots.never') : t('robots.days', { count: days })}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+      {identity && (
+        <Field label={t('robots.audience')} hint={t('robots.audienceHint')}>
+          {ids => <Input {...ids} value={audience} onChange={e => setAudience(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
+        </Field>
+      )}
+      {identity && github && (
+        <>
+          <Field label={t('robots.githubRepository')} hint={t('robots.githubRepositoryHint')}>
+            {ids => <Input {...ids} value={repositories} onChange={e => setRepositories(e.target.value)} placeholder="KGMA74/flowpay, KGMA74/thil-gate" className="font-mono" autoComplete="off" spellCheck={false} required aria-invalid={!githubOk(repositories)} />}
+          </Field>
+          <Field label={t('robots.githubRef')} hint={t('robots.githubRefHint')} optional>
+            {ids => <Input {...ids} value={refs} onChange={e => setRefs(e.target.value)} placeholder="refs/tags/v*" className="font-mono" autoComplete="off" spellCheck={false} />}
+          </Field>
+        </>
+      )}
+      {identity && !github && (
+        <>
+          <Field label={t('robots.issuer')} hint={t('robots.issuerHint')}>
+            {ids => <Input {...ids} type="url" value={issuer} onChange={e => setIssuer(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
+          </Field>
+          <Field label={t('robots.claims')} hint={t('robots.claimsHint')}>
+            {ids => <Input {...ids} value={claims} onChange={e => setClaims(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} required />}
+          </Field>
+        </>
       )}
     </FormDialog>
   )
@@ -342,6 +487,7 @@ export default function RobotsSection() {
   const invalidate = useInvalidate()
   const [creating, setCreating] = useState(false)
   const [rotating, setRotating] = useState<RobotInfo | null>(null)
+  const [editing, setEditing] = useState<RobotInfo | null>(null)
   const [deleting, setDeleting] = useState<RobotInfo | null>(null)
   const [revealed, setRevealed] = useState<RobotWithSecret | null>(null)
 
@@ -380,7 +526,7 @@ export default function RobotsSection() {
                   <TableHead className="hidden md:table-cell">{t('access.repositories')}</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">{t('robots.lastUsed')}</TableHead>
                   <TableHead className="text-right">{t('robots.expires')}</TableHead>
-                  <TableHead className="w-20 px-4" />
+                  <TableHead className="w-28 px-4" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -394,7 +540,7 @@ export default function RobotsSection() {
                           {robot.identity && (
                             <span className="block truncate text-xs text-muted-foreground" title={robot.identity.issuer}>
                               {Object.entries(robot.identity.claims)
-                                .map(([claim, value]) => `${claim}=${value}`)
+                                .map(([claim, value]) => `${claim}=${claimValues(value).join(' | ')}`)
                                 .join(', ')}
                             </span>
                           )}
@@ -434,6 +580,9 @@ export default function RobotsSection() {
                     </TableCell>
                     <TableCell className="px-4">
                       <span className="flex justify-end">
+                        <RowAction label={t('robots.editNamed', { name: robot.name })} onClick={() => setEditing(robot)}>
+                          <Pencil />
+                        </RowAction>
                         {robot.identity ? (
                           <RowAction label={t('robots.identityNamed', { name: robot.name })} onClick={() => setRevealed(robot)}>
                             <Fingerprint />
@@ -457,6 +606,7 @@ export default function RobotsSection() {
       </QueryPanel>
 
       {creating && <CreateRobotDialog onClose={() => setCreating(false)} onCreated={reveal} />}
+      {editing && <EditRobotDialog robot={editing} onClose={() => setEditing(null)} />}
       {rotating && <RotateDialog robot={rotating} onClose={() => setRotating(null)} onRotated={reveal} />}
       {revealed?.secret && <SecretDialog robot={revealed} secret={revealed.secret} onClose={() => setRevealed(null)} />}
       {revealed?.identity && <IdentityDialog robot={revealed} identity={revealed.identity} onClose={() => setRevealed(null)} />}

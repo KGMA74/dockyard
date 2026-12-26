@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ import (
 
 const (
 	maxIdentityClaims  = 10
+	maxClaimValues     = 20
 	issuerTimeout      = 10 * time.Second
 	issuerRetryAfter   = 10 * time.Second
 	maxWorkloadTokenKB = 16
@@ -45,22 +47,32 @@ func CheckIdentity(id *store.RobotIdentity) error {
 	if len(id.Claims) == 0 || len(id.Claims) > maxIdentityClaims {
 		return fmt.Errorf("give between 1 and %d claims: without any, every account of the issuer could sign in", maxIdentityClaims)
 	}
-	claims := make(map[string]string, len(id.Claims))
-	for name, pattern := range id.Claims {
-		name, pattern = strings.TrimSpace(name), strings.TrimSpace(pattern)
+	claims := make(map[string]store.ClaimValues, len(id.Claims))
+	for name, patterns := range id.Claims {
+		name = strings.TrimSpace(name)
 		if !validClaimName(name) {
 			return fmt.Errorf("%q is not a claim name", name)
 		}
 		if name == "iss" || name == "aud" {
 			return fmt.Errorf("%s has its own field", name)
 		}
-		if pattern == "" || len(pattern) > 255 {
-			return fmt.Errorf("claim %s needs a value of at most 255 characters", name)
+		if len(patterns) == 0 || len(patterns) > maxClaimValues {
+			return fmt.Errorf("claim %s takes between 1 and %d values", name, maxClaimValues)
 		}
-		if strings.HasPrefix(pattern, "*") {
-			return fmt.Errorf("claim %s: a value starting with * would accept anyone", name)
+		values := make(store.ClaimValues, 0, len(patterns))
+		for _, pattern := range patterns {
+			pattern = strings.TrimSpace(pattern)
+			if pattern == "" || len(pattern) > 255 {
+				return fmt.Errorf("claim %s needs values of at most 255 characters", name)
+			}
+			if strings.HasPrefix(pattern, "*") {
+				return fmt.Errorf("claim %s: a value starting with * would accept anyone", name)
+			}
+			if !slices.Contains(values, pattern) {
+				values = append(values, pattern)
+			}
 		}
-		claims[name] = pattern
+		claims[name] = values
 	}
 	id.Claims = claims
 	return nil
@@ -140,8 +152,8 @@ func (m *Manager) verifyWorkload(id *store.RobotIdentity, token string) error {
 	if err := verified.Claims(&claims); err != nil {
 		return err
 	}
-	for name, pattern := range id.Claims {
-		if !claimMatches(claims[name], pattern) {
+	for name, patterns := range id.Claims {
+		if !slices.ContainsFunc(patterns, func(pattern string) bool { return claimMatches(claims[name], pattern) }) {
 			return fmt.Errorf("claim %s does not match the robot's rule", name)
 		}
 	}

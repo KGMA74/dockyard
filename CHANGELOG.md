@@ -7,6 +7,8 @@ Notable changes, in the format of [Keep a Changelog](https://keepachangelog.com)
 ### Added
 
 - `dockyard-cli libraries publish`: publish a Maven POM with its jars, an npm tarball or Python wheels and sdists, with a robot account, as in CI.
+- Robot accounts can be edited (description, role, repositories, expiry, sign-in rule), from the console or `PUT /api/admin/robots/:id`. Their name and secret stay.
+- A robot without a secret can serve several GitHub repositories: a claim of its rule takes a list of values, one of which must match.
 - `dockyard-cli libraries versions` and `dockyard-cli scans` (`list`, `show`, `run --wait --fail-on`, `report --format json|csv|pdf`), for images and libraries alike. Libraries are named as their build tool names them: `com.example:auth`, `@team/auth`, `pypi:my-lib`.
 
 ### Changed
