@@ -51,6 +51,7 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 | `GET` | `/api/admin/robots` | List robot accounts (admin) |
 | `POST` | `/api/admin/robots` | Create a robot `{name, description, role, repo_patterns, expires_in_days}` — registry-only credentials `robot+<name>`, secret returned once. With `identity: {issuer, audience, claims}` it has no secret and is opened by that issuer's tokens (admin) |
 | `POST` | `/api/admin/robots/:id/secret` | Rotate a robot's secret `{expires_in_days}` (admin) |
+| `PUT` | `/api/admin/robots/:id` | Edit a robot `{description, role, repo_patterns, expires_in_days?, identity?}`: name and secret stay. A claim of `identity` takes one value or a list, `{"repository": ["me/a", "me/b"]}` (admin) |
 | `DELETE` | `/api/admin/robots/:id` | Delete a robot; its registry tokens stop working at once (admin) |
 | `GET` | `/api/admin/sessions` | List all active sessions (admin) |
 | `DELETE` | `/api/admin/sessions/:id` | Revoke a session (admin) |

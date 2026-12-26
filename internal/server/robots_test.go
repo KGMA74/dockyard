@@ -147,3 +147,73 @@ func TestRobotAccounts(t *testing.T) {
 		}
 	})
 }
+
+func TestRobotEdit(t *testing.T) {
+	srv := httptest.NewServer(newTestServer(t, func(s *Server) { s.v2AuthEnabled = true }))
+	t.Cleanup(srv.Close)
+	adminJWT := loginAs(t, srv.URL, "admin", "test-password")
+	put := func(id int64, body map[string]any) (int, map[string]any) {
+		t.Helper()
+		raw, _ := json.Marshal(body)
+		status, resp := apiCall(t, srv.URL, http.MethodPut, "/api/admin/robots/"+strconv.FormatInt(id, 10), adminJWT, raw)
+		var out map[string]any
+		_ = json.Unmarshal(resp, &out)
+		return status, out
+	}
+
+	ci := createRobot(t, srv.URL, adminJWT, map[string]any{
+		"name": "ci", "role": "reader", "repo_patterns": []string{"team-a/*"}, "expires_in_days": 30,
+	})
+	token := fetchToken(t, srv.URL, ci.Username, ci.Secret)
+	if got := authedStatus(t, srv.URL, http.MethodPut, "/v2/team-b/app/manifests/1.0", token, []byte(`{}`)); got != http.StatusForbidden {
+		t.Fatalf("reader push = %d, want 403", got)
+	}
+
+	status, out := put(ci.ID, map[string]any{"description": "CI of team B", "role": "pusher", "repo_patterns": []string{"team-b/*"}})
+	if status != http.StatusOK || out["role"] != "pusher" || out["description"] != "CI of team B" || out["expires_at"] == nil {
+		t.Fatalf("edit = %d %v: the expiry stays when not sent", status, out)
+	}
+	// Same secret, new rights.
+	token = fetchToken(t, srv.URL, ci.Username, ci.Secret)
+	pushImage(t, srv.URL, token, "team-b/app", "1.0")
+
+	if status, out = put(ci.ID, map[string]any{"role": "pusher", "repo_patterns": []string{"team-b/*"}, "expires_in_days": 0}); status != http.StatusOK || out["expires_at"] != nil {
+		t.Errorf("never expire = %d %v", status, out)
+	}
+	for name, body := range map[string]map[string]any{
+		"admin role":    {"role": "admin"},
+		"bad pattern":   {"role": "reader", "repo_patterns": []string{"../x"}},
+		"long lifetime": {"role": "reader", "expires_in_days": 99999},
+		"identity on a secret robot": {"role": "reader", "identity": map[string]any{
+			"issuer": "https://token.actions.githubusercontent.com", "audience": "a", "claims": map[string]any{"repository": "me/x"}}},
+	} {
+		if status, _ := put(ci.ID, body); status != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", name, status)
+		}
+	}
+	if status, _ := put(999, map[string]any{"role": "reader"}); status != http.StatusNotFound {
+		t.Errorf("unknown robot = %d, want 404", status)
+	}
+
+	// A robot without a secret: its rule can take several repositories.
+	gh := createRobot(t, srv.URL, adminJWT, map[string]any{
+		"name": "sdk", "role": "pusher", "repo_patterns": []string{"pkg/*"},
+		"identity": map[string]any{"issuer": "https://token.actions.githubusercontent.com", "audience": "https://registry.test",
+			"claims": map[string]any{"repository": "kgmadev/flowpay-draft", "ref": "refs/tags/sdk-v*"}},
+	})
+	status, out = put(gh.ID, map[string]any{"role": "pusher", "repo_patterns": []string{"pkg/*"},
+		"identity": map[string]any{"issuer": "https://token.actions.githubusercontent.com", "audience": "https://registry.test",
+			"claims": map[string]any{"repository": []string{"kgmadev/flowpay-draft", "KGMA74/thil-gate", "KGMA74/thil-gate"}, "ref": "refs/tags/sdk-v*"}}})
+	claims, _ := out["identity"].(map[string]any)["claims"].(map[string]any)
+	if status != http.StatusOK || len(claims["repository"].([]any)) != 2 || claims["ref"] != "refs/tags/sdk-v*" {
+		t.Fatalf("edit identity = %d %v: duplicates dropped, one value stays a string", status, out)
+	}
+	if status, _ := put(gh.ID, map[string]any{"role": "pusher", "identity": map[string]any{"issuer": "https://token.actions.githubusercontent.com",
+		"audience": "a", "claims": map[string]any{"repository": []string{"me/x", "*"}}}}); status != http.StatusBadRequest {
+		t.Errorf("a wildcard among the repositories = %d, want 400", status)
+	}
+	// Its secret stays gone.
+	if status, _ := apiCall(t, srv.URL, http.MethodPost, "/api/admin/robots/"+strconv.FormatInt(gh.ID, 10)+"/secret", adminJWT, []byte(`{}`)); status != http.StatusBadRequest {
+		t.Errorf("rotate after edit = %d, want 400", status)
+	}
+}

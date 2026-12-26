@@ -673,7 +673,52 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Edit a robot account (admin only)
+         * @description Its name and secret stay, so the pipelines using it keep working with the new rights. The identity of a robot that signs in with a secret cannot be set here.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        description?: string;
+                        /** @enum {string} */
+                        role: "pusher" | "reader";
+                        repo_patterns?: string[];
+                        /** @description Absent: the expiry does not move. 0: never. */
+                        expires_in_days?: number;
+                        identity?: components["schemas"]["RobotIdentity"];
+                    };
+                };
+            };
+            responses: {
+                /** @description The robot as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Robot"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                /** @description Robot not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         post?: never;
         /**
          * Delete a robot account (admin only)
@@ -3576,9 +3621,9 @@ export interface components {
             issuer: string;
             /** @description The aud the token must be made for */
             audience: string;
-            /** @description Claims the token must carry, all of them. A value may use * but not start with it. */
+            /** @description Claims the token must carry, all of them. A claim takes one value or a list of which one must match (a robot for several repositories). A value may use * but not start with it. */
             claims: {
-                [key: string]: string;
+                [key: string]: string | string[];
             };
         };
         RobotWithSecret: components["schemas"]["Robot"] & {

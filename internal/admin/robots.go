@@ -161,6 +161,66 @@ func (h *RobotsHandler) Rotate(c echo.Context) error {
 	return c.JSON(http.StatusOK, robotWithSecret{Robot: r, Username: auth.RobotPrefix + r.Name, Secret: secret})
 }
 
+// Update — PUT /api/admin/robots/:id. Changes what a robot may do and, for
+// one without a secret, whose tokens open it. Its name and secret stay: the
+// pipelines using it keep working, now with the new rights.
+func (h *RobotsHandler) Update(c echo.Context) error {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid robot id"})
+	}
+	var body struct {
+		Description  string   `json:"description"`
+		Role         string   `json:"role"`
+		RepoPatterns []string `json:"repo_patterns"`
+		// Absent: the expiry does not move. 0 means never.
+		ExpiresInDays *int                 `json:"expires_in_days"`
+		Identity      *store.RobotIdentity `json:"identity"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
+	}
+	if body.Role != store.RolePusher && body.Role != store.RoleReader {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "role must be pusher or reader"})
+	}
+	if len(body.Description) > 200 {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "description must be at most 200 characters"})
+	}
+	if msg := patternsProblem(body.RepoPatterns); msg != "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
+	}
+	current, err := h.store.RobotByID(id)
+	if err != nil {
+		return robotError(c, err)
+	}
+	if body.Identity != nil {
+		if current.Identity == nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "this robot signs in with a secret: create a new robot to sign in with tokens"})
+		}
+		if err := auth.CheckIdentity(body.Identity); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
+	}
+	update := store.RobotUpdate{
+		Description: body.Description, Role: body.Role, RepoPatterns: body.RepoPatterns, Identity: body.Identity,
+	}
+	if body.ExpiresInDays != nil {
+		var msg string
+		if update.ExpiresAt, msg = expiry(*body.ExpiresInDays); msg != "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
+		}
+		update.SetExpiry = true
+	}
+	if err := h.store.UpdateRobot(id, update); err != nil {
+		return robotError(c, err)
+	}
+	r, err := h.store.RobotByID(id)
+	if err != nil {
+		return robotError(c, err)
+	}
+	return c.JSON(http.StatusOK, view(r))
+}
+
 // Delete — DELETE /api/admin/robots/:id. Outstanding registry tokens die on
 // their next request (validate re-reads the robot).
 func (h *RobotsHandler) Delete(c echo.Context) error {
