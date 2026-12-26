@@ -2,8 +2,8 @@ apiVersion: v2
 name: dockyard
 description: Self-hosted artifact registry for Docker images and Maven, npm, PyPI, Cargo, Composer and Go libraries, with a web console, access control and image vulnerability scanning
 type: application
-version: 0.11.2
-appVersion: "0.11.2"
+version: 0.11.3
+appVersion: "0.11.3"
 keywords:
   - docker
   - registry
@@ -42,13 +42,13 @@ annotations:
   # overwrites it from the GitHub release notes of that tag.
   artifacthub.io/changes: |
     - kind: added
-      description: PHP packages (Composer, Laravel) and Go modules next to the other libraries
+      description: dockyard-cli signs in through the browser, with any single sign-on
     - kind: added
-      description: dockyard-cli publishes Maven, npm and Python libraries, and lists, runs and exports scans
-    - kind: added
-      description: Robot accounts can be edited, and one without a secret can serve several GitHub repositories
+      description: Activity search by part of a name, and a view of failures only
+    - kind: security
+      description: The console session moves to a cookie scripts cannot read, tokens leave the URLs, stricter browser policies
     - kind: fixed
-      description: Vulnerabilities by risk no longer list a moved tag twice, and multi-platform images have their real size
+      description: Account card and tables of the console on a phone
   artifacthub.io/images: |
     - name: dockyard
-      image: ghcr.io/kgma74/dockyard:0.11.2
+      image: ghcr.io/kgma74/dockyard:0.11.3

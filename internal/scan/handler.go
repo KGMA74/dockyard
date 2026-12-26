@@ -84,6 +84,7 @@ func (h *Handler) Trigger(c echo.Context) error {
 		status = "cached"
 	}
 	h.auditor.Record(actor, "scan", body.Name, body.Reference, c.RealIP(), status, digest)
+	audit.Skip(c)
 
 	return c.JSON(http.StatusAccepted, map[string]any{"scan": res.Scan, "cached": res.Cached})
 }

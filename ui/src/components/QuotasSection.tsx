@@ -134,7 +134,7 @@ export default function QuotasSection() {
         query={quotas}
         unavailable={{ title: t('quotas.unavailableTitle') }}
         isEmpty={data => data.quotas.length === 0}
-        empty={<EmptyState icon={Gauge} title={t('quotas.emptyTitle')} description={t('quotas.emptyBody')} />}
+        empty={<EmptyState compact icon={Gauge} title={t('quotas.emptyTitle')} description={t('quotas.emptyBody')} />}
       >
         {data => (
           <Panel>

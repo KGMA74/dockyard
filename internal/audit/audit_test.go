@@ -24,7 +24,7 @@ func newRecorder(t *testing.T) (*Recorder, *store.Store) {
 
 func lastEntries(t *testing.T, st *store.Store) []*store.AuditEntry {
 	t.Helper()
-	entries, _, err := st.ListAudit("", "", 50, 0)
+	entries, _, err := st.ListAudit(store.AuditFilter{}, 50, 0)
 	if err != nil {
 		t.Fatalf("ListAudit: %v", err)
 	}
@@ -42,20 +42,32 @@ func TestStoreAuditRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	entries, total, err := st.ListAudit("", "", 2, 0)
+	entries, total, err := st.ListAudit(store.AuditFilter{}, 2, 0)
 	if err != nil || total != 4 || len(entries) != 2 {
 		t.Fatalf("ListAudit all = (%d entries, total %d, %v), want (2, 4)", len(entries), total, err)
 	}
 	if entries[0].Actor != "bob" {
 		t.Errorf("newest first expected, got %+v", entries[0])
 	}
-	_, total, _ = st.ListAudit("team/app", "", 50, 0)
+	_, total, _ = st.ListAudit(store.AuditFilter{Repo: "team/app"}, 50, 0)
 	if total != 3 {
 		t.Errorf("repo filter total = %d, want 3", total)
 	}
-	_, total, _ = st.ListAudit("", "bob", 50, 0)
+	_, total, _ = st.ListAudit(store.AuditFilter{Actor: "bob"}, 50, 0)
 	if total != 1 {
 		t.Errorf("actor filter total = %d, want 1", total)
+	}
+
+	if err := st.AddAudit(store.AuditEntry{Actor: "robot+ci", Action: "publish-library", Repo: "pkg/maven/bf/kgmadev/eximo", Tag: "1.2.0", SourceIP: "10.0.0.7", Result: "409"}); err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{"ALI": 3, "app": 3, "bf.kgmadev:eximo:1.2": 1, "10.0.0": 1, "%": 0, "nobody": 0} {
+		if _, total, err = st.ListAudit(store.AuditFilter{Query: query}, 50, 0); err != nil || total != want {
+			t.Errorf("query %q = %d (%v), want %d", query, total, err, want)
+		}
+	}
+	if _, total, _ = st.ListAudit(store.AuditFilter{Failed: true}, 50, 0); total != 2 {
+		t.Errorf("failed only = %d, want 2", total)
 	}
 }
 

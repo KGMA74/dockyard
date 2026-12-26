@@ -514,7 +514,7 @@ export default function RobotsSection() {
         query={robots}
         skeletonRows={2}
         isEmpty={data => data.length === 0}
-        empty={<EmptyState icon={Bot} title={t('robots.emptyTitle')} description={t('robots.emptyBody')} />}
+        empty={<EmptyState compact icon={Bot} title={t('robots.emptyTitle')} description={t('robots.emptyBody')} />}
       >
         {data => (
           <Panel>
@@ -525,7 +525,7 @@ export default function RobotsSection() {
                   <TableHead>{t('access.role')}</TableHead>
                   <TableHead className="hidden md:table-cell">{t('access.repositories')}</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">{t('robots.lastUsed')}</TableHead>
-                  <TableHead className="text-right">{t('robots.expires')}</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">{t('robots.expires')}</TableHead>
                   <TableHead className="w-28 px-4" />
                 </TableRow>
               </TableHeader>
@@ -537,6 +537,9 @@ export default function RobotsSection() {
                         <Bot className="size-4 shrink-0 text-muted-foreground" />
                         <span className="min-w-0">
                           <code className="block truncate text-xs font-medium">{robot.username}</code>
+                          <span className="block text-xs text-muted-foreground sm:hidden">
+                            {t('robots.expiresLabel')} <Expiry value={robot.expires_at} />
+                          </span>
                           {robot.identity && (
                             <span className="block truncate text-xs text-muted-foreground" title={robot.identity.issuer}>
                               {Object.entries(robot.identity.claims)
@@ -575,10 +578,10 @@ export default function RobotsSection() {
                         <span className="text-muted-foreground">{t('robots.neverUsed')}</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right text-xs">
+                    <TableCell className="hidden text-right text-xs sm:table-cell">
                       <Expiry value={robot.expires_at} />
                     </TableCell>
-                    <TableCell className="px-4">
+                    <TableCell className="px-2 sm:px-4">
                       <span className="flex justify-end">
                         <RowAction label={t('robots.editNamed', { name: robot.name })} onClick={() => setEditing(robot)}>
                           <Pencil />

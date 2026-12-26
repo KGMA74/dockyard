@@ -15,31 +15,63 @@ function token(): string {
   return localStorage.getItem(TOKEN_KEY) ?? ''
 }
 
+/** The long-lived refresh token stays in a cookie that scripts cannot read;
+ *  this header asks the server for it, and is what lets the cookie count. */
+const COOKIE_SESSION = { 'X-Dockyard-Session': 'cookie' }
+
+/** Stores what a sign-in or a renewal answers. */
+function storeSession(data: { token: string }): void {
+  localStorage.setItem(TOKEN_KEY, data.token)
+  // Before 0.11.3 the refresh token was kept here.
+  localStorage.removeItem(REFRESH_KEY)
+}
+
+async function renew(stale: string): Promise<boolean> {
+  // Another tab may have renewed the session while this one waited its turn.
+  const renewed = () => token() !== '' && token() !== stale
+  if (renewed()) return true
+  const legacy = localStorage.getItem(REFRESH_KEY)
+  const res = await fetch(BASE + '/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...COOKIE_SESSION },
+    body: JSON.stringify(legacy ? { refresh_token: legacy } : {}),
+  })
+  if (res.ok) {
+    storeSession((await res.json()) as { token: string })
+    return true
+  }
+  // Without Web Locks (plain HTTP), two tabs can spend the same single-use
+  // token: the one that lost picks up what the other just stored.
+  await new Promise(resolve => setTimeout(resolve, 300))
+  return renewed()
+}
+
 // Access tokens only live 15 minutes; a 401 triggers one silent refresh and a
 // retry before giving up. The shared promise keeps concurrent 401s from
-// spending the (single-use) refresh token more than once.
+// spending the (single-use) refresh token more than once, and the lock does
+// the same between tabs.
 let refreshing: Promise<boolean> | null = null
 
 function tryRefresh(): Promise<boolean> {
-  refreshing ??= (async () => {
-    const refreshToken = localStorage.getItem(REFRESH_KEY)
-    if (!refreshToken) return false
-    const res = await fetch(BASE + '/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    })
-    if (!res.ok) return false
-    const data = (await res.json()) as { token: string; refresh_token: string }
-    localStorage.setItem(TOKEN_KEY, data.token)
-    localStorage.setItem(REFRESH_KEY, data.refresh_token)
-    return true
-  })()
+  const stale = token()
+  refreshing ??= (
+    navigator.locks ? navigator.locks.request('dockyard-refresh', () => renew(stale)) : renew(stale)
+  )
     .catch(() => false)
     .finally(() => {
       refreshing = null
     })
   return refreshing
+}
+
+// Set when the session ended by itself, so the sign-in form can say why it
+// is back.
+const EXPIRED_KEY = 'dockyard_expired'
+
+export function takeSessionExpired(): boolean {
+  const expired = sessionStorage.getItem(EXPIRED_KEY) !== null
+  sessionStorage.removeItem(EXPIRED_KEY)
+  return expired
 }
 
 function clearSession(): void {
@@ -89,6 +121,7 @@ async function req<T>(path: string, opts?: ReqOptions, retried = false): Promise
       return req(path, opts, true)
     }
     clearSession()
+    sessionStorage.setItem(EXPIRED_KEY, '1')
     window.location.reload()
     throw new ApiError(401, 'Unauthorized')
   }
@@ -141,55 +174,76 @@ function accessTokenStale(): boolean {
   return typeof exp !== 'number' || exp * 1000 - 30_000 < Date.now()
 }
 
-// Subscribes to the SSE feed of registry events. EventSource can't set an
-// Authorization header, so the token travels as a query param instead.
+/** Reads the events of an SSE answer until it ends. */
+async function readEvents(body: ReadableStream<Uint8Array>, onData: (data: string) => void): Promise<void> {
+  const reader = body.pipeThrough(new TextDecoderStream() as TransformStream<Uint8Array, string>).getReader()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return
+    buffer += value
+    const messages = buffer.split('\n\n')
+    buffer = messages.pop() ?? ''
+    for (const message of messages) {
+      const data = message
+        .split('\n')
+        .filter(line => line.startsWith('data:'))
+        .map(line => line.slice(5).trimStart())
+        .join('\n')
+      if (data) onData(data) // otherwise a comment keeping the connection open
+    }
+  }
+}
+
+// Subscribes to the SSE feed of registry events. Read with fetch rather than
+// EventSource, which cannot set a header: the access token would travel in
+// the URL, and end up in the logs of every proxy on the way.
 //
-// Reconnection is handled here rather than left to the browser: EventSource
-// retries with the *same URL*, i.e. the same access token — which lives 15
-// minutes. Left alone, the first dropped connection after that (proxy idle
-// timeout, deploy) got a 401 and live updates silently stopped until a page
-// reload. On error we close, refresh the token if needed, and reopen with
-// exponential backoff. `onStatus` reports whether the feed is live.
+// When the stream ends (proxy idle timeout, deploy, expired token), the token
+// is refreshed if needed and the stream reopened with exponential backoff.
+// `onStatus` reports whether the feed is live.
 function openEventStream(
   onEvent: (event: RegistryEvent) => void,
   onStatus?: (connected: boolean) => void,
 ): () => void {
-  let source: EventSource | null = null
-  let stopped = false
+  const abort = new AbortController()
   let attempt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const open = () => {
-    if (stopped || !isAuthenticated()) return
-    source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token())}`)
-    source.onopen = () => {
-      attempt = 0
-      onStatus?.(true)
-    }
-    source.onmessage = e => {
-      try {
-        onEvent(JSON.parse(e.data) as RegistryEvent)
-      } catch {
-        // ignore malformed payloads
+  const open = async () => {
+    if (abort.signal.aborted || !isAuthenticated()) return
+    try {
+      const res = await fetch(`${BASE}/events`, {
+        headers: { Authorization: `Bearer ${token()}`, Accept: 'text/event-stream' },
+        signal: abort.signal,
+      })
+      if (res.ok && res.body) {
+        attempt = 0
+        onStatus?.(true)
+        await readEvents(res.body, data => {
+          try {
+            onEvent(JSON.parse(data) as RegistryEvent)
+          } catch {
+            // ignore malformed payloads
+          }
+        })
       }
+    } catch {
+      // Connection lost: reopened below, unless this tab unsubscribed.
     }
-    source.onerror = () => {
-      source?.close()
-      onStatus?.(false)
-      if (stopped) return
-      const delay = Math.min(30_000, 1000 * 2 ** attempt++)
-      timer = setTimeout(async () => {
-        if (accessTokenStale()) await tryRefresh()
-        open()
-      }, delay)
-    }
+    if (abort.signal.aborted) return
+    onStatus?.(false)
+    const delay = Math.min(30_000, 1000 * 2 ** attempt++)
+    timer = setTimeout(async () => {
+      if (accessTokenStale()) await tryRefresh()
+      void open()
+    }, delay)
   }
-  open()
+  void open()
 
   return () => {
-    stopped = true
+    abort.abort()
     clearTimeout(timer)
-    source?.close()
   }
 }
 
@@ -323,7 +377,7 @@ export function getRepoPatterns(): string[] {
 export async function login(username: string, password: string): Promise<void> {
   const res = await fetch(BASE + '/auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...COOKIE_SESSION },
     body: JSON.stringify({ username, password }),
   })
   if (!res.ok) {
@@ -331,9 +385,7 @@ export async function login(username: string, password: string): Promise<void> {
     // many attempts" (429) from "server unreachable" (5xx).
     throw await parseError(res)
   }
-  const data = (await res.json()) as { token: string; refresh_token?: string }
-  localStorage.setItem(TOKEN_KEY, data.token)
-  if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token)
+  storeSession((await res.json()) as { token: string })
 }
 
 /** Whether single sign-on is configured, and the provider's label. */
@@ -353,13 +405,11 @@ export function ssoLoginUrl(returnTo: string): string {
 export async function completeSSO(code: string): Promise<void> {
   const res = await fetch(BASE + '/auth/oidc/exchange', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...COOKIE_SESSION },
     body: JSON.stringify({ code }),
   })
   if (!res.ok) throw await parseError(res)
-  const data = (await res.json()) as { token: string; refresh_token?: string }
-  localStorage.setItem(TOKEN_KEY, data.token)
-  if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token)
+  storeSession((await res.json()) as { token: string })
 }
 
 /** 'oidc' for single sign-on accounts, which have no password. */
@@ -399,7 +449,7 @@ export async function deleteCLISecret(): Promise<void> {
 export async function logout(): Promise<void> {
   await fetch(BASE + '/auth/logout', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token()}` },
+    headers: { Authorization: `Bearer ${token()}`, ...COOKIE_SESSION },
   }).catch(() => {})
   clearSession()
 }
@@ -873,13 +923,13 @@ export interface AuditEntry {
 }
 
 export async function getAudit(
-  params: { limit?: number; offset?: number; actor?: string; repo?: string } = {},
+  params: { limit?: number; offset?: number; q?: string; failed?: boolean } = {},
 ): Promise<{ entries: AuditEntry[]; total: number }> {
   const qs = new URLSearchParams()
   qs.set('limit', String(params.limit ?? 50))
   if (params.offset) qs.set('offset', String(params.offset))
-  if (params.actor) qs.set('actor', params.actor)
-  if (params.repo) qs.set('repo', params.repo)
+  if (params.q) qs.set('q', params.q)
+  if (params.failed) qs.set('failed', 'true')
   return req(`/audit?${qs.toString()}`)
 }
 

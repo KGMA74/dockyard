@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CircleCheck, CircleX, Terminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +18,11 @@ import { ThemeSwitcher } from '../theme'
 /** Where `dockyard-cli login` sends the browser: the signed-in account lets
  *  the machine showing the same code in, or not. */
 export default function CLILoginPage() {
+  const { t } = useTranslation()
   const code = useLocation().query.get('code') ?? ''
+  useEffect(() => {
+    document.title = `${t('cliLogin.enterTitle')} · Dockyard`
+  }, [t])
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-muted/40 p-4 dark:bg-background">
       <div className="absolute top-4 right-4 flex gap-2">

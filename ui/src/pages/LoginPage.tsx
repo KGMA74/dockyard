@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeOff, KeyRound } from 'lucide-react'
 import { DockyardMark } from '@/components/Logo'
 import { useTranslation } from 'react-i18next'
-import { ApiError, completeSSO, getSSOInfo, login, ssoLoginUrl } from '../api'
+import { ApiError, completeSSO, getSSOInfo, login, ssoLoginUrl, takeSessionExpired } from '../api'
 import { ThemeSwitcher } from '../theme'
 import { LanguageSwitcher } from '../i18nSwitcher'
 import { Spinner } from '@/components/kit'
@@ -109,6 +109,7 @@ export default function LoginPage({ onLogin }: Props) {
   const [error, setError] = useState(() =>
     sso.error ? t(`login.sso.${(SSO_ERRORS as readonly string[]).includes(sso.error) ? sso.error : 'session_failed'}`) : '',
   )
+  const [expired] = useState(takeSessionExpired)
   const [loading, setLoading] = useState(false)
   const [completing, setCompleting] = useState(Boolean(sso.code))
   const ssoInfo = useQuery({ queryKey: ['sso-info'], queryFn: getSSOInfo, staleTime: Infinity, retry: false })
@@ -207,6 +208,11 @@ export default function LoginPage({ onLogin }: Props) {
                 </p>
               ) : (
               <>
+              {expired && !error && (
+                <p role="status" className="mb-5 rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground text-pretty">
+                  {t('login.sessionExpired')}
+                </p>
+              )}
               {ssoInfo.data?.enabled && (
                 <div className="mb-5 space-y-5">
                   <Button asChild variant="outline" size="lg" className="w-full">
@@ -230,7 +236,7 @@ export default function LoginPage({ onLogin }: Props) {
                     type="text"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
-                                        autoComplete="username"
+                    autoComplete="username"
                     autoFocus
                     required
                   />

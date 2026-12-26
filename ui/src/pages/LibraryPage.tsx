@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import DeleteModal from '@/components/DeleteModal'
 import { TagScanCell } from '@/components/RepoShortcuts'
 import {
+  BreakableName,
   CodeBlock,
   CopyButton,
   EmptyState,
@@ -171,7 +172,7 @@ export default function LibraryPage({ repo }: { repo: string }) {
   if (versions.isError && isUnavailable(versions.error)) {
     return (
       <Page>
-        <EmptyState icon={LibraryIcon} title={t('library.notFoundTitle')} description={t('library.notFoundBody', { name })}>
+        <EmptyState heading icon={LibraryIcon} title={t('library.notFoundTitle')} description={t('library.notFoundBody', { name })}>
           <Button asChild variant="outline" size="sm">
             <Link to="/libraries">{t('library.back')}</Link>
           </Button>
@@ -191,7 +192,11 @@ export default function LibraryPage({ repo }: { repo: string }) {
   return (
     <Page>
       <PageHeader
-        title={<span className="font-mono text-lg break-all">{name}</span>}
+        title={
+          <span className="font-mono text-lg wrap-break-word">
+            <BreakableName>{name}</BreakableName>
+          </span>
+        }
         description={versions.data && t('library.summary', { count: list.length })}
         actions={versions.data && <StatusBadge>{t(`libraries.format_${versions.data.format}`)}</StatusBadge>}
       />

@@ -494,5 +494,5 @@ func (m *Manager) OIDCExchange(c echo.Context) error {
 	if !ok {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "sign-in code expired or already used"})
 	}
-	return c.JSON(http.StatusOK, resp)
+	return sendTokens(c, resp)
 }

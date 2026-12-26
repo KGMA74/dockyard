@@ -13,11 +13,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log in */
+        /**
+         * Log in
+         * @description With `X-Dockyard-Session: cookie`, the refresh token is set in an
+         *     HttpOnly cookie instead of the body. Same for the refresh and the
+         *     single sign-on exchange.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -66,19 +74,23 @@ export interface paths {
         put?: never;
         /**
          * Renew the access token
-         * @description Refresh tokens are single-use — each call rotates it.
+         * @description Refresh tokens are single-use — each call rotates it. Read from the
+         *     body, else from the session cookie.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
                     "application/json": {
-                        refresh_token: string;
+                        refresh_token?: string;
                     };
                 };
             };
@@ -112,12 +124,17 @@ export interface paths {
         put?: never;
         /**
          * Log out
-         * @description Revokes the access token (persisted) and kills the session.
+         * @description Revokes the access token (persisted) and kills the session. With
+         *     `X-Dockyard-Session: cookie`, also the session of the cookie, even
+         *     when the access token has expired.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -272,7 +289,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+                    "X-Dockyard-Session"?: components["parameters"]["SessionMode"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -3542,7 +3562,13 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Part of an account, an address, or a repository[:tag]; a library also matches as its build tool names it (com.example:auth) */
+                    q?: string;
+                    /** @description Only what was refused or went wrong */
+                    failed?: boolean;
+                    /** @description Exact name */
                     repo?: string;
+                    /** @description Exact name */
                     actor?: string;
                     limit?: number;
                     offset?: number;
@@ -3586,7 +3612,8 @@ export interface paths {
         /**
          * Server-sent events feed of registry activity
          * @description SSE stream (`text/event-stream`). EventSource cannot set headers, so
-         *     the JWT may be passed as the `token` query parameter instead.
+         *     the JWT may be passed as the `token` query parameter instead. Prefer
+         *     the header: proxies write URLs to their logs.
          */
         get: {
             parameters: {
@@ -3778,7 +3805,7 @@ export interface components {
         AuthTokens: {
             /** @description JWT access token (15 min) */
             token?: string;
-            /** @description Single-use refresh token (30 days) */
+            /** @description Single-use refresh token (30 days); absent when set in the cookie */
             refresh_token?: string;
             role?: components["schemas"]["Role"];
             /** @example 900 */
@@ -4227,7 +4254,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts. */
+        SessionMode: "cookie";
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;

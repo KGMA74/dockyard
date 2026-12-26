@@ -106,7 +106,8 @@ export default function WebhooksSection() {
       title={t('webhooks.title')}
       description={
         <>
-          {t('webhooks.descriptionPrefix')} <code className="text-foreground">X-Dockyard-Signature</code> {t('webhooks.descriptionSuffix')}
+          {t('webhooks.descriptionPrefix')} <code className="text-foreground">X-Dockyard-Signature</code>
+          {t('webhooks.descriptionSuffix')}
         </>
       }
       actions={
@@ -122,7 +123,7 @@ export default function WebhooksSection() {
         query={hooks}
         unavailable={{ title: t('webhooks.unavailableTitle') }}
         isEmpty={data => data.length === 0}
-        empty={<EmptyState icon={Webhook} title={t('webhooks.emptyTitle')} description={t('webhooks.emptyBody')} />}
+        empty={<EmptyState compact icon={Webhook} title={t('webhooks.emptyTitle')} description={t('webhooks.emptyBody')} />}
       >
         {data => (
           <Panel>

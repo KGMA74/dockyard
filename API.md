@@ -22,12 +22,15 @@ Every endpoint needs `Authorization: Bearer <token>` except login, refresh, logo
 | `POST` | `/api/admin/auth/login` | Get access + refresh tokens |
 | `POST` | `/api/admin/auth/refresh` | Renew the access token (rotates the refresh token) |
 | `POST` | `/api/admin/auth/logout` | Revoke token + kill session (persisted) |
+| `POST` | `/api/admin/auth/device` | Start a browser sign-in for a command line `{client}` (no account needed): what `dockyard-cli login` calls |
+| `POST` | `/api/admin/auth/device/token` | The session, once approved `{device_code}`; 202 while waiting |
+| `POST` | `/api/admin/auth/device/decision` | Approve or refuse a request `{code, approve}` |
 | `POST` | `/api/admin/auth/password` | Change own password |
 | `GET` | `/api/admin/auth/me` | The signed-in account as the server sees it |
 | `POST` / `DELETE` | `/api/admin/auth/cli-secret` | Issue (or replace) / revoke your CLI secret — a `dkc_…` token for `docker login`, returned once; the only registry credential of an SSO account |
 | `GET` | `/api/admin/sessions/mine` | Your active sessions |
 | `DELETE` | `/api/admin/sessions/mine/:id` | Revoke one of your sessions |
-| `GET` | `/api/admin/events` | Server-sent events: pushes, deletions, scans, GC… (`?token=` accepted, as `EventSource` cannot set headers) |
+| `GET` | `/api/admin/events` | Server-sent events: pushes, deletions, scans, GC… (`?token=` accepted for `EventSource`, which cannot set headers; prefer the header, since proxies log URLs) |
 
 ### Single sign-on (OpenID Connect)
 
@@ -149,6 +152,8 @@ curl http://localhost:8080/api/admin/repositories \
 
 Access tokens are valid 15 minutes; the refresh token (single-use, rotated on every call) keeps the session alive 30 days via `/api/admin/auth/refresh`.
 
+A browser client should send `X-Dockyard-Session: cookie` with its login, refresh and logout calls, as the console does: the refresh token then travels in an `HttpOnly` cookie instead of the body, out of reach of the page's scripts.
+
 ## Docker Registry V2 API
 
 Dockyard implements the [OCI distribution spec 1.1](https://github.com/opencontainers/distribution-spec), checked in CI by its conformance suite. Standard `docker push` / `docker pull` work out of the box.
@@ -177,7 +182,7 @@ Registry tokens only work on `/v2/*`: the admin API refuses them.
 A command-line client for the admin API (binaries attached to GitHub releases, or `go build ./cmd/dockyard-cli`):
 
 ```bash
-dockyard-cli login https://registry.example.com -u admin -p …   # session in ~/.dockyard/config.json
+dockyard-cli login https://registry.example.com   # opens the browser; session in ~/.dockyard/config.json
 dockyard-cli repos                       # list repositories
 dockyard-cli tags team/app               # tags + digests
 dockyard-cli delete team/app v1          # delete one manifest (resolves the tag)
@@ -202,7 +207,9 @@ dockyard-cli scans report 42 --format pdf --lang fr            # json, csv or pd
 
 `libraries publish` goes through `/maven`, `/npm`, `/pypi`, `/composer` and `/go` like the build tools, with the same Basic credentials: `DOCKYARD_USER` and `DOCKYARD_TOKEN` (or `--token-stdin`), and the server from `--server`, `DOCKYARD_SERVER` or the login. Crates are published with `cargo publish`. `scans` uses the login session and needs an admin account.
 
-`login` also reads the password from `DOCKYARD_PASSWORD` when `-p` is not given, which keeps it out of the shell history. Sessions refresh silently (single-use rotating refresh tokens), like the web UI.
+`login` opens the console in the browser: sign in as usual, single sign-on included, check that the code is the one in the terminal, and approve. On a machine without a browser, `--no-browser` prints the address to open from another one. The request lasts ten minutes and works once.
+
+Without anyone to approve, sign in with the password of a local account: `-u admin --password-stdin`, or `-u admin` with `DOCKYARD_PASSWORD`, which keep it out of the shell history. Sessions refresh silently (single-use rotating refresh tokens), like the web UI.
 
 ## Makefile
 

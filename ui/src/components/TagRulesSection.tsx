@@ -62,7 +62,7 @@ export default function TagRulesSection() {
         query={rules}
         skeletonRows={2}
         isEmpty={data => data.length === 0}
-        empty={<EmptyState icon={Lock} title={t('tagRules.emptyTitle')} description={t('tagRules.emptyBody')} />}
+        empty={<EmptyState compact icon={Lock} title={t('tagRules.emptyTitle')} description={t('tagRules.emptyBody')} />}
       >
         {data => (
           <Panel>

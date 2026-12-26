@@ -21,7 +21,9 @@
     "range": "{{from}}–{{to}} of {{total}}",
     "previousPage": "Previous page",
     "nextPage": "Next page",
-    "proxyUnavailable": "This needs local storage, so it is not available in proxy mode."
+    "proxyUnavailable": "This needs local storage, so it is not available in proxy mode.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more"
   },
   "fields": {
     "username": "Username",
@@ -185,7 +187,8 @@
       "username_invalid": "Your identity provider gives no username Dockyard can use. Ask an administrator.",
       "username_taken": "A local Dockyard account already has your username. Ask an administrator to rename or remove it.",
       "session_failed": "Sign-in could not be completed. Try again."
-    }
+    },
+    "sessionExpired": "Your session has expired. Sign in again to continue."
   },
   "pushGuide": {
     "login": "Sign in",
@@ -422,8 +425,6 @@
   "activity": {
     "title": "Activity",
     "description": "Audit log of sign-ins, pushes, deletions and configuration changes. Entries cannot be edited from the console.",
-    "filterActor": "User (exact name)",
-    "filterRepo": "Repository (exact name)",
     "clearFilters": "Clear filters",
     "when": "When",
     "actor": "User",
@@ -433,7 +434,11 @@
     "result": "Result",
     "emptyTitle": "Nothing recorded yet",
     "emptyBody": "Sign-ins, pushes and administrative actions are logged here as they happen.",
-    "noMatch": "No entry matches these filters"
+    "noMatch": "No entry matches these filters",
+    "search": "Filter by account, repository or IP address…",
+    "show": "Result",
+    "all": "All",
+    "failed": "Failures"
   },
   "audit": {
     "anonymous": "anonymous",
@@ -481,7 +486,10 @@
       "reindexLibraries": "Rebuilt the library index",
       "createTagRule": "Protected tags",
       "deleteTagRule": "Removed a tag protection",
-      "runBackup": "Started a backup"
+      "runBackup": "Started a backup",
+      "scan-export": "Downloaded a scan report",
+      "cli-login": "Answered a CLI sign-in request",
+      "cli-secret": "Changed their CLI secret"
     },
     "results": {
       "ok": "OK",
@@ -489,7 +497,9 @@
       "unauthorized": "Rejected",
       "denied": "Denied",
       "notFound": "Not found",
-      "rateLimited": "Rate limited"
+      "rateLimited": "Rate limited",
+      "queued": "Queued",
+      "cached": "Already scanned"
     }
   },
   "storage": {
@@ -865,7 +875,8 @@
     "identityGithub": "Add this to the workflow. GitHub signs a token for each run: nothing to save in the secrets.",
     "identityOidc": "The agent asks its provider for a token and uses it as the password of {{username}}.",
     "identityNamed": "Use {{name}}",
-    "expiresHintIdentity": "When the account stops accepting tokens."
+    "expiresHintIdentity": "When the account stops accepting tokens.",
+    "expiresLabel": "Expires:"
   },
   "integrations": {
     "title": "Integrations",
@@ -874,7 +885,7 @@
   "webhooks": {
     "title": "Webhooks",
     "descriptionPrefix": "HTTP calls sent when something happens in the registry, retried with backoff. With a secret, each payload is signed in the",
-    "descriptionSuffix": "header.",
+    "descriptionSuffix": " header.",
     "newWebhook": "New webhook",
     "create": "Create webhook",
     "created": "Webhook created",
@@ -922,7 +933,7 @@
     "appearance": "Theme",
     "language": "Language",
     "cli": "Command line",
-    "cliBody": "The same username and password work from Docker and from the dockyard-cli tool.",
+    "cliBody": "docker login asks for your password or a CLI secret. dockyard-cli opens this console to confirm, single sign-on accounts included.",
     "registry": "About this registry",
     "address": "Address",
     "source": "Source code",
@@ -1064,7 +1075,8 @@
         "body": "Plain HTTP sends passwords in clear and needs insecure-registries on every Docker host. Use TLS_MODE or an ingress with a certificate.",
         "action": "Documentation"
       }
-    }
+    },
+    "alreadyDone": "Already done: {{steps}}"
   },
   "vulnPage": {
     "title": "Vulnerabilities",

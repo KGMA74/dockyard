@@ -15,6 +15,7 @@ import { libraryFormat, repoLabel } from '@/lib/libraries'
 import { useVulnerabilityOverview } from '@/lib/queries'
 import { Link, repoHref } from '@/lib/router'
 import {
+  BreakableName,
   Checkbox,
   EmptyState,
   ErrorState,
@@ -30,6 +31,7 @@ import {
 } from '@/components/kit'
 import { CompactScan, SeverityBadge } from '@/components/ScanBadges'
 import StatTile from '@/components/StatTile'
+import { AllowDialog } from '@/components/VulnerabilityPolicySection'
 import VulnerabilityReport from '@/components/VulnerabilityReport'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -68,6 +70,7 @@ export default function VulnerabilitiesPage() {
   const [blockedOnly, setBlockedOnly] = useState(false)
   const [cve, setCve] = useState<VulnCVE | null>(null)
   const [report, setReport] = useState<VulnImage | null>(null)
+  const [accepting, setAccepting] = useState<string | null>(null)
   const [cveLimit, setCveLimit] = useState(CVE_PAGE)
 
   const images = useMemo(() => overview.data?.images ?? [], [overview.data])
@@ -198,17 +201,16 @@ export default function VulnerabilitiesPage() {
               <TableBody>
                 {visibleImages.map(image => (
                   <TableRow key={image.scan_id}>
-                    <TableCell className="max-w-0 px-4 sm:max-w-80">
-                      <span className="flex min-w-0 items-center gap-1.5">
+                    <TableCell className="px-4 sm:max-w-80">
+                      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <Link
                           to={repoHref(
                             image.name,
                             image.reference.startsWith('sha256:') ? undefined : image.reference,
                           )}
-                          className="block truncate font-mono text-[13px] hover:underline"
-                          title={imageRef(image)}
+                          className="block font-mono text-[13px] wrap-break-word whitespace-normal hover:underline"
                         >
-                          {imageRef(image)}
+                          <BreakableName>{imageRef(image)}</BreakableName>
                         </Link>
                         {libraryFormat(image.name) && (
                           <StatusBadge>{t(`guide.tools.${libraryFormat(image.name)}`)}</StatusBadge>
@@ -306,12 +308,12 @@ export default function VulnerabilitiesPage() {
                           <StatusBadge tone="success">{t('vulnPage.accepted')}</StatusBadge>
                         ) : (
                           <Button
-                            asChild
                             variant="ghost"
                             size="xs"
+                            onClick={() => setAccepting(item.id)}
                             className="text-muted-foreground"
                           >
-                            <Link to="/security">{t('vulnPage.accept')}</Link>
+                            {t('vulnPage.accept')}
                           </Button>
                         )}
                       </TableCell>
@@ -337,6 +339,7 @@ export default function VulnerabilitiesPage() {
         </Section>
       )}
 
+      {accepting && <AllowDialog id={accepting} onClose={() => setAccepting(null)} />}
       {report && (
         <VulnerabilityReport
           scan={{ id: report.scan_id, trivy_version: report.trivy_version ?? '' }}

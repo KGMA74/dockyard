@@ -43,7 +43,12 @@ paths:
     post:
       tags: [auth]
       summary: Log in
+      description: |
+        With `X-Dockyard-Session: cookie`, the refresh token is set in an
+        HttpOnly cookie instead of the body. Same for the refresh and the
+        single sign-on exchange.
       security: []
+      parameters: [{ $ref: "#/components/parameters/SessionMode" }]
       requestBody:
         required: true
         content:
@@ -67,15 +72,17 @@ paths:
     post:
       tags: [auth]
       summary: Renew the access token
-      description: Refresh tokens are single-use — each call rotates it.
+      description: |
+        Refresh tokens are single-use — each call rotates it. Read from the
+        body, else from the session cookie.
       security: []
+      parameters: [{ $ref: "#/components/parameters/SessionMode" }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [refresh_token]
               properties:
                 refresh_token: { type: string }
       responses:
@@ -90,7 +97,11 @@ paths:
     post:
       tags: [auth]
       summary: Log out
-      description: Revokes the access token (persisted) and kills the session.
+      description: |
+        Revokes the access token (persisted) and kills the session. With
+        `X-Dockyard-Session: cookie`, also the session of the cookie, even
+        when the access token has expired.
+      parameters: [{ $ref: "#/components/parameters/SessionMode" }]
       responses:
         "200": { $ref: "#/components/responses/Message" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -143,6 +154,7 @@ paths:
       summary: Trade the one-time sign-in code for session tokens
       description: The code is valid for one minute and a single use.
       security: []
+      parameters: [{ $ref: "#/components/parameters/SessionMode" }]
       requestBody:
         required: true
         content:
@@ -1724,8 +1736,10 @@ paths:
       tags: [audit]
       summary: Audit trail, newest first (admin only)
       parameters:
-        - { name: repo, in: query, schema: { type: string } }
-        - { name: actor, in: query, schema: { type: string } }
+        - { name: q, in: query, description: "Part of an account, an address, or a repository[:tag]; a library also matches as its build tool names it (com.example:auth)", schema: { type: string } }
+        - { name: failed, in: query, description: Only what was refused or went wrong, schema: { type: boolean, default: false } }
+        - { name: repo, in: query, description: Exact name, schema: { type: string } }
+        - { name: actor, in: query, description: Exact name, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 500 } }
         - { name: offset, in: query, schema: { type: integer, default: 0 } }
       responses:
@@ -1748,7 +1762,8 @@ paths:
       summary: Server-sent events feed of registry activity
       description: |
         SSE stream (`text/event-stream`). EventSource cannot set headers, so
-        the JWT may be passed as the `token` query parameter instead.
+        the JWT may be passed as the `token` query parameter instead. Prefer
+        the header: proxies write URLs to their logs.
       parameters:
         - { name: token, in: query, schema: { type: string } }
       responses:
@@ -1823,6 +1838,13 @@ paths:
         "429": { description: Rate limited }
 
 components:
+  parameters:
+    SessionMode:
+      name: X-Dockyard-Session
+      in: header
+      description: Browser clients send `cookie` to keep the refresh token in an HttpOnly cookie, out of reach of scripts.
+      schema: { type: string, enum: [cookie] }
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -1873,7 +1895,7 @@ components:
       type: object
       properties:
         token: { type: string, description: JWT access token (15 min) }
-        refresh_token: { type: string, description: Single-use refresh token (30 days) }
+        refresh_token: { type: string, description: "Single-use refresh token (30 days); absent when set in the cookie" }
         role: { $ref: "#/components/schemas/Role" }
         expires_in: { type: integer, example: 900 }
 

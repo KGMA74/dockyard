@@ -96,7 +96,7 @@ type Manager struct {
 	oidc     atomic.Pointer[oidcState]
 	ssoCodes loginCodes
 	devices  deviceLogins // CLI sign-ins waiting for approval
-	issuers  issuers // trusted by robots that have no secret
+	issuers  issuers      // trusted by robots that have no secret
 	// oidcMu serializes configuration changes. oidcEnvManaged: the
 	// deployment set OIDC_ISSUER_URL (oidcEnvCfg) and the console may only
 	// look. oidcEnvSecret: OIDC_CLIENT_SECRET alone, used by a configuration
@@ -467,7 +467,7 @@ func (m *Manager) Login(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "session creation failed"})
 	}
 	m.auditRecord(u.Username, "login", c.RealIP(), "success", "")
-	return c.JSON(http.StatusOK, resp)
+	return sendTokens(c, resp)
 }
 
 // Refresh — POST /api/admin/auth/refresh. Authenticated by the refresh token
@@ -476,7 +476,11 @@ func (m *Manager) Refresh(c echo.Context) error {
 	var body struct {
 		RefreshToken string `json:"refresh_token"`
 	}
-	if err := c.Bind(&body); err != nil || body.RefreshToken == "" {
+	err := c.Bind(&body)
+	if err == nil && body.RefreshToken == "" {
+		body.RefreshToken = cookieRefreshToken(c)
+	}
+	if err != nil || body.RefreshToken == "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "refresh_token required"})
 	}
 	sess, u, err := m.users.SessionByRefreshHash(hashToken(body.RefreshToken))
@@ -494,7 +498,7 @@ func (m *Manager) Refresh(c echo.Context) error {
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "token generation failed"})
 	}
-	return c.JSON(http.StatusOK, map[string]any{
+	return sendTokens(c, map[string]any{
 		"token":         access,
 		"refresh_token": refresh,
 		"role":          u.Role,
@@ -504,8 +508,15 @@ func (m *Manager) Refresh(c echo.Context) error {
 
 // Logout — POST /api/admin/auth/logout (JWT requis). Revokes the access token
 // (persisted, survives restarts) and kills its session so the refresh token
-// dies with it.
+// dies with it. The session of the browser's cookie goes too, even when the
+// access token has expired: signing out must never leave a way back in.
 func (m *Manager) Logout(c echo.Context) error {
+	if refresh := cookieRefreshToken(c); refresh != "" {
+		if sess, _, err := m.users.SessionByRefreshHash(hashToken(refresh)); err == nil {
+			_ = m.users.DeleteSession(sess.ID)
+		}
+		setSessionCookie(c, "", 0)
+	}
 	raw := strings.TrimPrefix(c.Request().Header.Get("Authorization"), "Bearer ")
 	p, err := m.validate(raw)
 	if err != nil {
@@ -711,9 +722,9 @@ func (m *Manager) Middleware() echo.MiddlewareFunc {
 }
 
 // MiddlewareEventStream validates a JWT the same way as Middleware, but also
-// accepts it via a ?token= query param. EventSource (used for the SSE push
-// feed) can't set an Authorization header, so it has no other way to
-// authenticate.
+// accepts it via a ?token= query param, for clients built on EventSource,
+// which can't set an Authorization header. The console no longer does: a
+// token in a URL ends up in the logs of every proxy on the way.
 func (m *Manager) MiddlewareEventStream() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {

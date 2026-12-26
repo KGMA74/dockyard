@@ -21,7 +21,9 @@
     "range": "{{from}}–{{to}} sur {{total}}",
     "previousPage": "Page précédente",
     "nextPage": "Page suivante",
-    "proxyUnavailable": "Cette fonction a besoin du stockage local : elle n'est pas disponible en mode proxy."
+    "proxyUnavailable": "Cette fonction a besoin du stockage local : elle n'est pas disponible en mode proxy.",
+    "showMore_one": "Afficher {{count}} de plus",
+    "showMore_other": "Afficher les {{count}} autres"
   },
   "fields": {
     "username": "Nom d'utilisateur",
@@ -185,7 +187,8 @@
       "username_invalid": "Votre fournisseur d'identité ne donne aucun nom d'utilisateur exploitable. Contactez un administrateur.",
       "username_taken": "Un compte Dockyard local porte déjà votre nom d'utilisateur. Demandez à un administrateur de le renommer ou de le supprimer.",
       "session_failed": "La connexion n'a pas pu aboutir. Réessayez."
-    }
+    },
+    "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer."
   },
   "pushGuide": {
     "login": "Connectez-vous",
@@ -422,8 +425,6 @@
   "activity": {
     "title": "Activité",
     "description": "Journal d'audit des connexions, pushs, suppressions et changements de configuration. Les entrées ne sont pas modifiables depuis la console.",
-    "filterActor": "Utilisateur (nom exact)",
-    "filterRepo": "Dépôt (nom exact)",
     "clearFilters": "Effacer les filtres",
     "when": "Date",
     "actor": "Utilisateur",
@@ -433,7 +434,11 @@
     "result": "Résultat",
     "emptyTitle": "Rien d'enregistré pour l'instant",
     "emptyBody": "Les connexions, pushs et actions d'administration sont consignés ici au fil de l'eau.",
-    "noMatch": "Aucune entrée ne correspond à ces filtres"
+    "noMatch": "Aucune entrée ne correspond à ces filtres",
+    "search": "Filtrer par compte, dépôt ou adresse IP…",
+    "show": "Résultat",
+    "all": "Tout",
+    "failed": "Échecs"
   },
   "audit": {
     "anonymous": "anonyme",
@@ -481,7 +486,10 @@
       "reindexLibraries": "A reconstruit l'index des librairies",
       "createTagRule": "A protégé des tags",
       "deleteTagRule": "A retiré la protection de tags",
-      "runBackup": "A lancé une sauvegarde"
+      "runBackup": "A lancé une sauvegarde",
+      "scan-export": "A téléchargé un rapport de scan",
+      "cli-login": "A répondu à une demande de connexion de la CLI",
+      "cli-secret": "A changé son secret CLI"
     },
     "results": {
       "ok": "OK",
@@ -489,7 +497,9 @@
       "unauthorized": "Rejeté",
       "denied": "Refusé",
       "notFound": "Introuvable",
-      "rateLimited": "Limité"
+      "rateLimited": "Limité",
+      "queued": "En file",
+      "cached": "Déjà scanné"
     }
   },
   "storage": {
@@ -865,7 +875,8 @@
     "identityGithub": "Ajoutez ceci au workflow. GitHub signe un jeton pour chaque exécution : rien à enregistrer dans les secrets.",
     "identityOidc": "L'agent demande un jeton à son fournisseur et s'en sert comme mot de passe de {{username}}.",
     "identityNamed": "Utiliser {{name}}",
-    "expiresHintIdentity": "Date à laquelle le compte cesse d'accepter les jetons."
+    "expiresHintIdentity": "Date à laquelle le compte cesse d'accepter les jetons.",
+    "expiresLabel": "Expiration :"
   },
   "integrations": {
     "title": "Intégrations",
@@ -922,7 +933,7 @@
     "appearance": "Thème",
     "language": "Langue",
     "cli": "Ligne de commande",
-    "cliBody": "Les mêmes nom d'utilisateur et mot de passe fonctionnent avec Docker et avec l'outil dockyard-cli.",
+    "cliBody": "docker login demande votre mot de passe ou un secret CLI. dockyard-cli ouvre cette console pour confirmer, y compris avec un compte SSO.",
     "registry": "À propos de ce registre",
     "address": "Adresse",
     "source": "Code source",
@@ -1064,7 +1075,8 @@
         "body": "En HTTP simple, les mots de passe circulent en clair et chaque hôte Docker doit déclarer insecure-registries. Utilisez TLS_MODE ou un ingress avec certificat.",
         "action": "Documentation"
       }
-    }
+    },
+    "alreadyDone": "Déjà fait : {{steps}}"
   },
   "vulnPage": {
     "title": "Vulnérabilités",

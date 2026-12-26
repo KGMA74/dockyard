@@ -26,6 +26,7 @@ import {
   QueryPanel,
   RoleBadge,
   RowAction,
+  ShowMore,
   StatusBadge,
   type Tone,
   UserAvatar,
@@ -75,8 +76,8 @@ function AccountCard({ onChangePassword }: { onChangePassword: () => void }) {
     <Panel>
       <div className="flex flex-wrap items-center gap-4 p-4">
         <UserAvatar name={username} picture={me.data?.picture_url} className="size-11 text-sm" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 basis-48 space-y-1">
+          <p className="flex flex-wrap items-center gap-2">
             <span className="truncate text-base font-semibold">{username}</span>
             <RoleBadge role={session.role} />
             {session.sso && <StatusBadge>{t('settings.ssoAccount')}</StatusBadge>}
@@ -236,12 +237,16 @@ function SessionRow({ item, current, onSignOut }: { item: SessionInfo; current: 
   )
 }
 
+/** Sessions listed before "show more". */
+const SESSIONS_SHOWN = 5
+
 function SessionsSection() {
   const { t } = useTranslation()
   const sessions = useMySessions()
   const invalidate = useInvalidate()
   const [signingOut, setSigningOut] = useState<SessionInfo | null>(null)
   const [signingOutOthers, setSigningOutOthers] = useState(false)
+  const [showAll, setShowAll] = useState(false)
 
   const data = sessions.data
   // Current session first, then most recently active.
@@ -250,6 +255,7 @@ function SessionsSection() {
         a.id === data.current_id ? -1 : b.id === data.current_id ? 1 : b.last_seen_at.localeCompare(a.last_seen_at),
       )
     : []
+  const shown = showAll ? ordered : ordered.slice(0, SESSIONS_SHOWN)
   const others = ordered.filter(item => item.id !== data?.current_id)
 
   return (
@@ -273,10 +279,11 @@ function SessionsSection() {
         {() => (
           <Panel>
             <ul className="divide-y">
-              {ordered.map(item => (
+              {shown.map(item => (
                 <SessionRow key={item.id} item={item} current={item.id === data?.current_id} onSignOut={() => setSigningOut(item)} />
               ))}
             </ul>
+            <ShowMore hidden={ordered.length - shown.length} onClick={() => setShowAll(true)} />
           </Panel>
         )}
       </QueryPanel>
@@ -434,7 +441,7 @@ export default function SettingsPage() {
           <SettingsSection title={t('settings.cli')} description={t('settings.cliBody')}>
             <Panel className="space-y-1.5 p-4">
               <Command>{`docker login ${host} -u ${username}`}</Command>
-              <Command>{`dockyard-cli login ${window.location.origin} -u ${username}`}</Command>
+              <Command>{`dockyard-cli login ${window.location.origin}`}</Command>
             </Panel>
           </SettingsSection>
         </div>
